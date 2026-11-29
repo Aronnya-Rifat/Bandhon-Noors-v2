@@ -1,5 +1,8 @@
-from sqlalchemy.orm import Session
-
+from sqlalchemy.orm import (
+    Session,
+    selectinload,
+)
+from app.models.product import Product
 from app.models.product_variant import ProductVariant
 from app.models.inventory import (
     InventoryTransaction,
@@ -122,6 +125,13 @@ def get_inventory_variants(
 
     variants = (
         db.query(ProductVariant)
+        .options(
+            selectinload(
+                ProductVariant.product
+            ).selectinload(
+                Product.media
+            )
+        )
         .order_by(
             ProductVariant.product_id,
             ProductVariant.id,
@@ -129,28 +139,60 @@ def get_inventory_variants(
         .all()
     )
 
-    return [
-        {
-            "variant_id": variant.id,
-            "product_id": (
-                variant.product_id
+    result = []
+
+    for variant in variants:
+        media_items = sorted(
+            variant.product.media,
+            key=lambda item: (
+                item.display_order,
+                item.id,
             ),
-            "product_name": (
-                variant.product.name
+        )
+
+        primary_media = next(
+            (
+                item
+                for item in media_items
+                if item.is_primary
             ),
-            "variant_code": (
-                variant.variant_code
+            (
+                media_items[0]
+                if media_items
+                else None
             ),
-            "color_theme": (
-                variant.color_theme
-            ),
-            "size": variant.size,
-            "stock_quantity": (
-                variant.stock_quantity
-            ),
-            "low_stock_threshold": (
-                variant.low_stock_threshold
-            ),
-        }
-        for variant in variants
-    ]
+        )
+
+        thumbnail_url = (
+            (
+                primary_media.thumbnail_url
+                or primary_media.file_url
+            )
+            if primary_media is not None
+            else None
+        )
+
+        result.append(
+            {
+                "variant_id":
+                    variant.id,
+                "product_id":
+                    variant.product_id,
+                "product_name":
+                    variant.product.name,
+                "thumbnail_url":
+                    thumbnail_url,
+                "variant_code":
+                    variant.variant_code,
+                "color_theme":
+                    variant.color_theme,
+                "size":
+                    variant.size,
+                "stock_quantity":
+                    variant.stock_quantity,
+                "low_stock_threshold":
+                    variant.low_stock_threshold,
+            }
+        )
+
+    return result

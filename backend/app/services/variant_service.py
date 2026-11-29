@@ -7,7 +7,7 @@ from app.schemas.variant import (
     VariantCreate,
     VariantUpdate,
 )
-
+from uuid import uuid4
 
 def create_variant(
     db: Session,
@@ -16,6 +16,10 @@ def create_variant(
 ) -> ProductVariant:
     """
     Create a product variant.
+
+    A permanent unique variant code is generated
+    automatically when the administrator does not
+    provide one.
     """
 
     product = (
@@ -31,40 +35,67 @@ def create_variant(
             "Product not found"
         )
 
-
-    existing = (
-        db.query(ProductVariant)
-        .filter(
-            ProductVariant.variant_code
-            == data.variant_code
-        )
-        .first()
+    requested_code = (
+        data.variant_code.strip()
+        if data.variant_code
+        else None
     )
 
-    if existing:
-        raise ValueError(
-            "Variant code already exists"
+    if requested_code:
+        existing = (
+            db.query(ProductVariant)
+            .filter(
+                ProductVariant.variant_code
+                == requested_code
+            )
+            .first()
         )
 
+        if existing:
+            raise ValueError(
+                "Variant code already exists"
+            )
 
-    variant = ProductVariant(
-        product_id=product_id,
-        variant_code=data.variant_code,
-        color_theme=data.color_theme,
-        size=data.size,
-        stock_quantity=data.stock_quantity,
-        low_stock_threshold=data.low_stock_threshold,
-        additional_price=data.additional_price,
-    )
+    try:
+        variant = ProductVariant(
+            product_id=product_id,
+            variant_code=(
+                requested_code
+                or (
+                    "TEMP-V-"
+                    f"{uuid4().hex}"
+                )
+            ),
+            color_theme=data.color_theme,
+            size=data.size,
+            stock_quantity=(
+                data.stock_quantity
+            ),
+            low_stock_threshold=(
+                data.low_stock_threshold
+            ),
+            additional_price=(
+                data.additional_price
+            ),
+        )
 
+        db.add(variant)
+        db.flush()
 
-    db.add(variant)
-    db.commit()
-    db.refresh(variant)
+        if requested_code is None:
+            variant.variant_code = (
+                f"{product.product_code}"
+                f"-V{variant.id:04d}"
+            )
 
-    return variant
+        db.commit()
+        db.refresh(variant)
 
+        return variant
 
+    except Exception:
+        db.rollback()
+        raise
 
 def get_variants(
     db: Session,

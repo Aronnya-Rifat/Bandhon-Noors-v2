@@ -8,7 +8,8 @@ class VariantCreate(BaseModel):
     Create product variant.
     """
 
-    variant_code: str = Field(
+    variant_code: str | None = Field(
+        default=None,
         min_length=2,
         max_length=100,
     )

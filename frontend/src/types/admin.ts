@@ -53,7 +53,7 @@ export interface AdminVariant {
 }
 
 export interface AdminVariantCreate {
-  variant_code: string;
+  variant_code?: string;
   color_theme?: string;
   size?: string;
   stock_quantity: number;

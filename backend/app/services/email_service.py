@@ -191,21 +191,24 @@ def send_new_order_notification_email(
     customer_email: str,
     total_amount: float,
     item_summary: str,
+    staff_emails: list[str] | None = None,
 ) -> None:
-    if not settings.order_notification_email:
-        return
+    recipients = list(staff_emails or [])
+    if settings.order_notification_email:
+        recipients.append(settings.order_notification_email)
 
-    message = EmailMessage()
+    sent_to: set[str] = set()
+    for address in recipients:
+        recipient = address.strip()
+        address_key = recipient.casefold()
+        if not recipient or address_key in sent_to:
+            continue
 
-    message["Subject"] = (
-        f"New Bandhon Noors order #{order_id}"
-    )
-    message["To"] = (
-        settings.order_notification_email
-    )
-
-    message.set_content(
-        (
+        sent_to.add(address_key)
+        message = EmailMessage()
+        message["Subject"] = f"New Bandhon Noors order #{order_id}"
+        message["To"] = recipient
+        message.set_content(
             f"A new order has been placed.\n\n"
             f"Order: #{order_id}\n"
             f"Customer: {customer_name}\n"
@@ -213,9 +216,7 @@ def send_new_order_notification_email(
             f"{item_summary}\n\n"
             f"Total: BDT {total_amount:,.2f}"
         )
-    )
-
-    _send_message(message)
+        _send_message(message)
 
 
 def send_order_status_email(

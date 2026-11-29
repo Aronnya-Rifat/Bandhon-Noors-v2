@@ -1,5 +1,6 @@
 "use client";
-
+import { getAdminChatConversations } from "@/services/chat-service";
+import { useAuthStore } from "@/store/auth-store";
 import {
   Boxes,
   ChevronLeft,
@@ -85,7 +86,46 @@ export default function AdminSidebar({ onLogout }: AdminSidebarProps) {
   useEffect(() => {
     setExpanded(window.innerWidth >= 768);
   }, []);
+  const token = useAuthStore((state) => state.token);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
+  useEffect(() => {
+    if (!token) return;
+
+    const accessToken = token;
+    let cancelled = false;
+    let inFlight = false;
+
+    async function refreshUnreadMessages() {
+      if (inFlight) return;
+      inFlight = true;
+
+      try {
+        const conversations = await getAdminChatConversations(accessToken);
+
+        if (!cancelled) {
+          setUnreadMessages(
+            conversations.reduce((total, chat) => total + chat.unread_count, 0),
+          );
+        }
+      } catch {
+        // Keep the last count and retry on the next refresh.
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    void refreshUnreadMessages();
+    const interval = window.setInterval(
+      () => void refreshUnreadMessages(),
+      10_000,
+    );
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [token, pathname]);
   function isCurrentPage(href: string) {
     if (href === "/admin") {
       return pathname === "/admin";
@@ -165,7 +205,18 @@ export default function AdminSidebar({ onLogout }: AdminSidebarProps) {
                     }
                   `}
               >
-                <Icon size={20} className="shrink-0" />
+                <span className="relative shrink-0">
+                  <Icon size={20} />
+
+                  {href === "/admin/chat" && token && unreadMessages > 0 ? (
+                    <span
+                      aria-label={`${unreadMessages} unread messages`}
+                      className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white"
+                    >
+                      {unreadMessages > 99 ? "99+" : unreadMessages}
+                    </span>
+                  ) : null}
+                </span>
 
                 {expanded && (
                   <span className="truncate text-sm font-medium">{label}</span>

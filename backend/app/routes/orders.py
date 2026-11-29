@@ -6,7 +6,7 @@ from fastapi import (
     Query,
     status,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, select
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
@@ -97,6 +97,15 @@ def place_order(
             item_summary,
         )
 
+        staff_emails = list(
+            db.scalars(
+                select(User.email).where(
+                    User.role.in_((UserRole.ADMIN, UserRole.SUPER_ADMIN)),
+                    User.is_active.is_(True),
+                )
+            ).all()
+        )
+
         background_tasks.add_task(
             send_new_order_notification_email,
             order.id,
@@ -104,6 +113,7 @@ def place_order(
             user.email,
             float(order.total_amount),
             item_summary,
+            staff_emails=staff_emails,
         )
 
         return order

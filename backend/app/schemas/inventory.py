@@ -1,8 +1,6 @@
 from datetime import datetime
 from enum import Enum
-
 from pydantic import BaseModel
-
 
 class InventoryTransactionType(str, Enum):
     STOCK_IN = "STOCK_IN"
@@ -10,8 +8,6 @@ class InventoryTransactionType(str, Enum):
     ORDER = "ORDER"
     RETURN = "RETURN"
     ADJUSTMENT = "ADJUSTMENT"
-
-
 
 class InventoryCreate(BaseModel):
     """
@@ -25,7 +21,6 @@ class InventoryCreate(BaseModel):
     transaction_type: InventoryTransactionType
 
     note: str | None = None
-
 
 
 class InventoryResponse(BaseModel):
@@ -47,10 +42,8 @@ class InventoryResponse(BaseModel):
 
     created_at: datetime
 
-
     class Config:
         from_attributes = True
-        
         
 class InventoryVariantResponse(BaseModel):
     """
@@ -62,6 +55,7 @@ class InventoryVariantResponse(BaseModel):
     product_id: int
 
     product_name: str
+    thumbnail_url: str | None
 
     variant_code: str
 

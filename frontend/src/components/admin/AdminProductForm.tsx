@@ -79,17 +79,30 @@ export default function AdminProductForm({
 
   return (
     <form
+      id="admin-product-form"
       onSubmit={handleSubmit}
       className="
-  grid
-  gap-4
-  border
-  border-gray-200
-  bg-white
-  p-5
-  md:grid-cols-2
-"
+        grid
+        h-full
+        gap-4
+        rounded-2xl
+        border
+        border-purple-100
+        bg-white
+        p-5
+        shadow-sm
+        md:grid-cols-2
+      "
     >
+      <div className="border-b border-purple-100 pb-4 md:col-span-2">
+        <h2 className="text-lg font-semibold text-purple-950">
+          Product Details
+        </h2>
+
+        <p className="mt-1 text-sm text-gray-500">
+          Enter the product information customers will see.
+        </p>
+      </div>
       <div>
         <label
           htmlFor="category"
@@ -318,28 +331,6 @@ L: Chest 40", Length 42"`}
           {error}
         </p>
       )}
-
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="
-        
-          md:col-span-2 md:w-fit
-          rounded-full
-          bg-[#D88C9A]
-          px-8
-          py-3
-          text-white
-          disabled:cursor-not-allowed
-          disabled:opacity-50
-        "
-      >
-        {isSubmitting
-          ? "Saving..."
-          : product
-            ? "Save Changes"
-            : "Create Product"}
-      </button>
     </form>
   );
 }

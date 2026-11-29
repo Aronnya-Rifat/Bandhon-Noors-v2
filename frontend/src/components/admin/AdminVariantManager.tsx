@@ -94,7 +94,9 @@ export default function AdminVariantManager({
 
     try {
       const createdVariant = await createAdminProductVariant(token, productId, {
-        variant_code: variantCode.trim(),
+        variant_code:
+          variantCode.trim() ||
+          undefined,
         color_theme: color.trim() || undefined,
         size: size.trim() || undefined,
         stock_quantity: Number(stock),
@@ -417,9 +419,7 @@ export default function AdminVariantManager({
         <input
           value={variantCode}
           onChange={(event) => setVariantCode(event.target.value)}
-          required
-          minLength={2}
-          placeholder="Variant code"
+          placeholder="Generated automatically"
           className="rounded-lg border px-4 py-3"
         />
 
