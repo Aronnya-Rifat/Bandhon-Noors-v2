@@ -74,11 +74,6 @@ const actions: DashboardAction[] = [
     href: "/homepage",
   },
   {
-    title: "Order Payments",
-    icon: "credit-card-outline",
-    href: "/orders",
-  },
-  {
     title: "Administrators",
     icon: "shield-account-outline",
     href: "/administrators",

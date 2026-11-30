@@ -1,4 +1,6 @@
-import { apiRequest } from "@/lib/api";
+import { FileSystemUploadType, uploadAsync } from "expo-file-system/legacy";
+
+import { API_URL, ApiError, apiRequest } from "@/lib/api";
 import {
   AdminProduct,
   AdminProductPage,
@@ -173,49 +175,51 @@ export function deleteProductMedia(
   );
 }
 
-export function uploadProductImage(
+export async function uploadProductImage(
   token: string,
   input: UploadProductImageInput,
-) {
-  const formData = new FormData();
-
-  formData.append(
-    "product_id",
-    String(input.productId),
-  );
-
-  formData.append(
-    "display_order",
-    String(input.displayOrder),
-  );
-
-  formData.append(
-    "is_primary",
-    String(input.isPrimary),
-  );
-
-  if (input.altText) {
-    formData.append(
-      "alt_text",
-      input.altText,
-    );
+): Promise<ProductMedia> {
+  if (!API_URL) {
+    throw new ApiError("EXPO_PUBLIC_API_URL is not configured.", 500);
   }
 
-  formData.append(
-    "file",
-    {
-      uri: input.uri,
-      name: input.fileName,
-      type: input.mimeType,
-    } as unknown as Blob,
-  );
+  const parameters: Record<string, string> = {
+    product_id: String(input.productId),
+    display_order: String(input.displayOrder),
+    is_primary: String(input.isPrimary),
+  };
 
-  return apiRequest<ProductMedia>(
-    "/admin/upload/product-image",
+  if (input.altText) {
+    parameters.alt_text = input.altText;
+  }
+
+  const response = await uploadAsync(
+    `${API_URL}/admin/upload/product-image`,
+    input.uri,
     {
-      method: "POST",
-      token,
-      body: formData,
+      httpMethod: "POST",
+      uploadType: FileSystemUploadType.MULTIPART,
+      fieldName: "file",
+      mimeType: input.mimeType,
+      parameters,
+      headers: { Authorization: `Bearer ${token}` },
     },
   );
+
+  if (response.status < 200 || response.status >= 300) {
+    let message = `Photo upload failed (HTTP ${response.status}).`;
+
+    try {
+      const body = JSON.parse(response.body);
+      if (typeof body.detail === "string") {
+        message = body.detail;
+      }
+    } catch {
+      // Keep the HTTP error when the response isn't JSON.
+    }
+
+    throw new ApiError(message, response.status);
+  }
+
+  return JSON.parse(response.body) as ProductMedia;
 }

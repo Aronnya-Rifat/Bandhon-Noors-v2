@@ -125,6 +125,8 @@ def _admin_product_list_data(
 def create_product(
     db: Session,
     data: ProductCreate,
+    *,
+    commit: bool = True,
 ) -> Product:
     """
     Create a product and generate its permanent code.
@@ -176,12 +178,16 @@ def create_product(
 
             db.add(standard_variant)
 
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         db.refresh(product)
 
         return product
     except Exception:
-        db.rollback()
+        if commit:
+            db.rollback()
         raise
 
 
@@ -582,6 +588,8 @@ def update_product(
     db: Session,
     product_id: int,
     data: ProductUpdate,
+    *,
+    commit: bool = True,
 ) -> Product:
     """
     Update product.
@@ -645,7 +653,10 @@ def update_product(
         product.is_featured = data.is_featured
     if data.has_variants is not None:
         product.has_variants = data.has_variants
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     db.refresh(product)
 
     return product

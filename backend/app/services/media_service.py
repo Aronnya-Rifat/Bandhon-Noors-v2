@@ -13,6 +13,8 @@ def create_media(
     db: Session,
     product_id: int,
     data: ProductMediaCreate,
+        *,
+    commit: bool = True,
 ) -> ProductMedia:
     """
     Add media record to product.
@@ -63,7 +65,10 @@ def create_media(
 
     db.add(media)
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
     db.refresh(media)
 
@@ -126,6 +131,8 @@ def update_media(
     db: Session,
     media_id: int,
     data: dict,
+        *,
+    commit: bool = True,
 ) -> ProductMedia:
     """
     Update media information.
@@ -165,7 +172,10 @@ def update_media(
         )
 
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
     db.refresh(media)
 

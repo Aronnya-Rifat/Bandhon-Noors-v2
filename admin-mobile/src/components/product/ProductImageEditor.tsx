@@ -1,58 +1,39 @@
-import {
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import {
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors } from "@/constants/theme";
-import {
-  resolveMediaUrl,
-} from "@/lib/api";
-import {
-  ProductImageDraft,
-  ProductMedia,
-} from "@/types/product";
+import { resolveMediaUrl } from "@/lib/api";
+import { ProductImageDraft, ProductMedia } from "@/types/product";
 
 interface ProductImageEditorProps {
   disabled?: boolean;
   existingMedia: ProductMedia[];
+  onSelectExistingPrimary: (mediaId: number) => void;
+  onMoveExistingImage: (mediaId: number, direction: -1 | 1) => void;
   deletedMediaIds: number[];
   pendingImages: ProductImageDraft[];
-  onDeletedMediaIdsChange: (
-    ids: number[],
-  ) => void;
-  onPendingImagesChange: (
-    images: ProductImageDraft[],
-  ) => void;
+  onDeletedMediaIdsChange: (ids: number[]) => void;
+  onPendingImagesChange: (images: ProductImageDraft[]) => void;
 }
 
 export function ProductImageEditor({
   disabled = false,
   existingMedia,
+  onSelectExistingPrimary,
+  onMoveExistingImage,
   deletedMediaIds,
   pendingImages,
   onDeletedMediaIdsChange,
   onPendingImagesChange,
 }: ProductImageEditorProps) {
-  const visibleExistingMedia =
-    existingMedia.filter(
-      (media) =>
-        !deletedMediaIds.includes(
-          media.id,
-        ),
-    );
+  const visibleExistingMedia = existingMedia.filter(
+    (media) => !deletedMediaIds.includes(media.id),
+  );
 
   async function chooseImage() {
-    const permission =
-      await ImagePicker
-        .requestMediaLibraryPermissionsAsync();
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert(
@@ -62,14 +43,12 @@ export function ProductImageEditor({
       return;
     }
 
-    const result =
-      await ImagePicker
-        .launchImageLibraryAsync({
-          mediaTypes: ["images"],
-          allowsEditing: true,
-          aspect: [4, 5],
-          quality: 0.9,
-        });
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [4, 5],
+      quality: 0.9,
+    });
 
     if (result.canceled) {
       return;
@@ -78,112 +57,67 @@ export function ProductImageEditor({
     const asset = result.assets[0];
 
     const shouldBePrimary =
-      visibleExistingMedia.length === 0 &&
-      pendingImages.length === 0;
+      visibleExistingMedia.length === 0 && pendingImages.length === 0;
 
     onPendingImagesChange([
       ...pendingImages,
       {
-        clientId:
-          `${Date.now()}-${Math.random()}`,
+        clientId: `${Date.now()}-${Math.random()}`,
         uri: asset.uri,
-        fileName:
-          asset.fileName ??
-          `product-${Date.now()}.jpg`,
-        mimeType:
-          asset.mimeType ??
-          "image/jpeg",
-        isPrimary:
-          shouldBePrimary,
+        fileName: asset.fileName ?? `product-${Date.now()}.jpg`,
+        mimeType: asset.mimeType ?? "image/jpeg",
+        isPrimary: shouldBePrimary,
       },
     ]);
   }
 
-  function removePendingImage(
-    clientId: string,
-  ) {
+  function removePendingImage(clientId: string) {
     onPendingImagesChange(
-      pendingImages.filter(
-        (image) =>
-          image.clientId !== clientId,
-      ),
+      pendingImages.filter((image) => image.clientId !== clientId),
     );
   }
 
-  function makePendingPrimary(
-    clientId: string,
-  ) {
+  function makePendingPrimary(clientId: string) {
     onPendingImagesChange(
-      pendingImages.map(
-        (image) => ({
-          ...image,
-          isPrimary:
-            image.clientId === clientId,
-        }),
-      ),
+      pendingImages.map((image) => ({
+        ...image,
+        isPrimary: image.clientId === clientId,
+      })),
     );
   }
 
-  function toggleExistingRemoval(
-    mediaId: number,
-  ) {
-    if (
-      deletedMediaIds.includes(
-        mediaId,
-      )
-    ) {
-      onDeletedMediaIdsChange(
-        deletedMediaIds.filter(
-          (id) => id !== mediaId,
-        ),
-      );
+  function toggleExistingRemoval(mediaId: number) {
+    if (deletedMediaIds.includes(mediaId)) {
+      onDeletedMediaIdsChange(deletedMediaIds.filter((id) => id !== mediaId));
       return;
     }
 
-    onDeletedMediaIdsChange([
-      ...deletedMediaIds,
-      mediaId,
-    ]);
+    onDeletedMediaIdsChange([...deletedMediaIds, mediaId]);
   }
 
   return (
     <View style={styles.section}>
       <View style={styles.header}>
-        <Text style={styles.title}>
-          Product Images
-        </Text>
+        <Text style={styles.title}>Product Images</Text>
 
-        <Text style={styles.description}>
-          Crop to 4:5
-        </Text>
+        <Text style={styles.description}>Crop to 4:5</Text>
       </View>
 
       <Pressable
         disabled={disabled}
-        onPress={() =>
-          void chooseImage()
-        }
+        onPress={() => void chooseImage()}
         style={({ pressed }) => [
           styles.addButton,
-          pressed &&
-            styles.buttonPressed,
-          disabled &&
-            styles.buttonDisabled,
+          pressed && styles.buttonPressed,
+          disabled && styles.buttonDisabled,
         ]}
       >
-        <MaterialCommunityIcons
-          name="image-plus"
-          size={21}
-          color="#FFFFFF"
-        />
+        <MaterialCommunityIcons name="image-plus" size={21} color="#FFFFFF" />
 
-        <Text style={styles.addButtonText}>
-          Add
-        </Text>
+        <Text style={styles.addButtonText}>Add</Text>
       </Pressable>
 
-      {existingMedia.length === 0 &&
-      pendingImages.length === 0 ? (
+      {existingMedia.length === 0 && pendingImages.length === 0 ? (
         <View style={styles.empty}>
           <MaterialCommunityIcons
             name="image-outline"
@@ -191,200 +125,180 @@ export function ProductImageEditor({
             color={colors.textMuted}
           />
 
-          <Text style={styles.emptyText}>
-            Select images before saving.
-          </Text>
+          <Text style={styles.emptyText}>Select images before saving.</Text>
         </View>
       ) : (
         <View style={styles.imageList}>
-          {existingMedia.map(
-            (media) => {
-              const markedForRemoval =
-                deletedMediaIds.includes(
-                  media.id,
-                );
+          {existingMedia.map((media) => {
+            const markedForRemoval = deletedMediaIds.includes(media.id);
+            const visibleIndex = visibleExistingMedia.findIndex(
+              (item) => item.id === media.id,
+            );
+            const imageUrl = resolveMediaUrl(
+              media.thumbnail_url ?? media.file_url,
+            );
 
-              const imageUrl =
-                resolveMediaUrl(
-                  media.thumbnail_url ??
-                    media.file_url,
-                );
-
-              return (
-                <View
-                  key={`existing-${media.id}`}
-                  style={[
-                    styles.imageCard,
-                    markedForRemoval &&
-                      styles.removedCard,
-                  ]}
-                >
-                  {imageUrl ? (
-                    <Image
-                      source={imageUrl}
-                      contentFit="cover"
-                      style={styles.image}
-                    />
-                  ) : (
-                    <View
-                      style={
-                        styles.missingImage
-                      }
-                    >
-                      <MaterialCommunityIcons
-                        name="image-off-outline"
-                        size={25}
-                        color={
-                          colors.textMuted
-                        }
-                      />
-                    </View>
-                  )}
-
-                  {media.is_primary ? (
-                    <View
-                      style={
-                        styles.primaryBadge
-                      }
-                    >
-                      <MaterialCommunityIcons
-                        name="star"
-                        size={11}
-                        color="#FFFFFF"
-                      />
-
-                      <Text
-                        style={
-                          styles.primaryText
-                        }
-                      >
-                        Primary
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  <Pressable
-                    disabled={disabled}
-                    onPress={() =>
-                      toggleExistingRemoval(
-                        media.id,
-                      )
-                    }
-                    style={
-                      styles.removeButton
-                    }
-                  >
+            return (
+              <View
+                key={`existing-${media.id}`}
+                style={[
+                  styles.imageCard,
+                  markedForRemoval && styles.removedCard,
+                ]}
+              >
+                {imageUrl ? (
+                  <Image
+                    source={imageUrl}
+                    contentFit="cover"
+                    style={styles.image}
+                  />
+                ) : (
+                  <View style={styles.missingImage}>
                     <MaterialCommunityIcons
-                      name={
-                        markedForRemoval
-                          ? "undo"
-                          : "trash-can-outline"
-                      }
-                      size={16}
+                      name="image-off-outline"
+                      size={25}
+                      color={colors.textMuted}
+                    />
+                  </View>
+                )}
+
+                {media.is_primary &&
+                !pendingImages.some((image) => image.isPrimary) ? (
+                  <View style={styles.primaryBadge}>
+                    <MaterialCommunityIcons
+                      name="star"
+                      size={11}
                       color="#FFFFFF"
                     />
-                  </Pressable>
 
-                  {markedForRemoval ? (
-                    <View
-                      style={
-                        styles.removedOverlay
-                      }
-                    >
-                      <Text
-                        style={
-                          styles.removedText
-                        }
-                      >
-                        Remove
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              );
-            },
-          )}
-
-          {pendingImages.map(
-            (image) => (
-              <View
-                key={image.clientId}
-                style={styles.imageCard}
-              >
-                <Image
-                  source={image.uri}
-                  contentFit="cover"
-                  style={styles.image}
-                />
-
-                <View
-                  style={
-                    styles.pendingBadge
-                  }
-                >
-                  <Text
-                    style={
-                      styles.pendingText
-                    }
-                  >
-                    New
-                  </Text>
-                </View>
+                    <Text style={styles.primaryText}>Primary</Text>
+                  </View>
+                ) : null}
 
                 <Pressable
                   disabled={disabled}
-                  onPress={() =>
-                    removePendingImage(
-                      image.clientId,
-                    )
-                  }
-                  style={
-                    styles.removeButton
-                  }
+                  onPress={() => toggleExistingRemoval(media.id)}
+                  style={styles.removeButton}
                 >
                   <MaterialCommunityIcons
-                    name="close"
-                    size={17}
+                    name={markedForRemoval ? "undo" : "trash-can-outline"}
+                    size={16}
                     color="#FFFFFF"
                   />
                 </Pressable>
+                {!markedForRemoval ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Make this photo primary"
+                    disabled={disabled}
+                    onPress={() => onSelectExistingPrimary(media.id)}
+                    style={{ padding: 8, backgroundColor: colors.primarySoft }}
+                  >
+                    <Text style={{ color: colors.primary, fontWeight: "700" }}>
+                      Make primary
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {!markedForRemoval ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: 8,
+                      padding: 8,
+                    }}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={disabled || visibleIndex <= 0}
+                      onPress={() => onMoveExistingImage(media.id, -1)}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            visibleIndex <= 0
+                              ? colors.textMuted
+                              : colors.primary,
+                        }}
+                      >
+                        Earlier
+                      </Text>
+                    </Pressable>
 
-                <Pressable
-                  disabled={disabled}
-                  onPress={() =>
-                    makePendingPrimary(
-                      image.clientId,
-                    )
-                  }
-                  style={[
-                    styles.primaryControl,
-                    image.isPrimary &&
-                      styles.primaryControlActive,
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={
-                      image.isPrimary
-                        ? "star"
-                        : "star-outline"
-                    }
-                    size={14}
-                    color={
-                      image.isPrimary
-                        ? "#FFFFFF"
-                        : colors.primary
-                    }
-                  />
-                </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={
+                        disabled ||
+                        visibleIndex >= visibleExistingMedia.length - 1
+                      }
+                      onPress={() => onMoveExistingImage(media.id, 1)}
+                    >
+                      <Text
+                        style={{
+                          color:
+                            visibleIndex >= visibleExistingMedia.length - 1
+                              ? colors.textMuted
+                              : colors.primary,
+                        }}
+                      >
+                        Later
+                      </Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {markedForRemoval ? (
+                  <View style={styles.removedOverlay}>
+                    <Text style={styles.removedText}>Remove</Text>
+                  </View>
+                ) : null}
               </View>
-            ),
-          )}
+            );
+          })}
+
+          {pendingImages.map((image) => (
+            <View key={image.clientId} style={styles.imageCard}>
+              <Image
+                source={image.uri}
+                contentFit="cover"
+                style={styles.image}
+              />
+
+              <View style={styles.pendingBadge}>
+                <Text style={styles.pendingText}>New</Text>
+              </View>
+
+              <Pressable
+                disabled={disabled}
+                onPress={() => removePendingImage(image.clientId)}
+                style={styles.removeButton}
+              >
+                <MaterialCommunityIcons
+                  name="close"
+                  size={17}
+                  color="#FFFFFF"
+                />
+              </Pressable>
+
+              <Pressable
+                disabled={disabled}
+                onPress={() => makePendingPrimary(image.clientId)}
+                style={[
+                  styles.primaryControl,
+                  image.isPrimary && styles.primaryControlActive,
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name={image.isPrimary ? "star" : "star-outline"}
+                  size={14}
+                  color={image.isPrimary ? "#FFFFFF" : colors.primary}
+                />
+              </Pressable>
+            </View>
+          ))}
         </View>
       )}
 
-      <Text style={styles.footerText}>
-        Images upload with the product.
-      </Text>
+      <Text style={styles.footerText}>Images upload with the product.</Text>
     </View>
   );
 }
@@ -475,8 +389,7 @@ const styles = StyleSheet.create({
     inset: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor:
-      "rgba(127, 29, 29, 0.58)",
+    backgroundColor: "rgba(127, 29, 29, 0.58)",
   },
   removedText: {
     color: "#FFFFFF",
@@ -523,8 +436,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 14,
-    backgroundColor:
-      "rgba(0, 0, 0, 0.66)",
+    backgroundColor: "rgba(0, 0, 0, 0.66)",
   },
   primaryControl: {
     position: "absolute",

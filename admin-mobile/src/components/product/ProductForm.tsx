@@ -1,18 +1,7 @@
-import {
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
-import {
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import {
-  router,
-} from "expo-router";
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,129 +14,77 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  SafeAreaView as SafeAreaContainer,
-} from "react-native-safe-area-context";
+import { SafeAreaView as SafeAreaContainer } from "react-native-safe-area-context";
 
-import {
-  ProductImageEditor,
-} from "@/components/product/ProductImageEditor";
-import {
-  ProductVariantEditor,
-} from "@/components/product/ProductVariantEditor";
+import { ProductImageEditor } from "@/components/product/ProductImageEditor";
+import { ProductVariantEditor } from "@/components/product/ProductVariantEditor";
 import { colors } from "@/constants/theme";
 import { useAuth } from "@/providers/AuthProvider";
+import { getCategories, orderCategories } from "@/services/category-service";
 import {
-  getCategories,
-  orderCategories,
-} from "@/services/category-service";
-import {
-  createProduct,
-  createProductVariant,
-  deleteProductMedia,
-  deleteProductVariant,
   getAdminProduct,
   getProductMedia,
   getProductVariants,
-  updateProduct,
-  updateProductVariant,
-  uploadProductImage,
 } from "@/services/product-service";
 import {
   ProductImageDraft,
   ProductMedia,
   ProductVariantDraft,
 } from "@/types/product";
-
+import { saveProductEditor } from "@/services/product-editor-service";
 interface ProductFormProps {
   productId?: number;
 }
 
-function optionalNumber(
-  value: string,
-): number | null {
+function optionalNumber(value: string): number | null {
   if (!value.trim()) {
     return null;
   }
 
   const parsed = Number(value);
 
-  return Number.isFinite(parsed)
-    ? parsed
-    : null;
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function ProductForm({
-  productId,
-}: ProductFormProps) {
+export function ProductForm({ productId }: ProductFormProps) {
   const { token } = useAuth();
   const queryClient = useQueryClient();
 
-  const isEditing =
-    typeof productId === "number";
+  const isEditing = typeof productId === "number";
 
   const [name, setName] = useState("");
-  const [description, setDescription] =
-    useState("");
+  const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [weight, setWeight] =
-    useState("");
-  const [sizeChart, setSizeChart] =
-    useState("");
+  const [weight, setWeight] = useState("");
+  const [sizeChart, setSizeChart] = useState("");
 
-  const [categoryId, setCategoryId] =
-    useState<number | null>(null);
+  const [categoryId, setCategoryId] = useState<number | null>(null);
 
-  const [hasVariants, setHasVariants] =
-    useState(false);
+  const [hasVariants, setHasVariants] = useState(false);
 
-  const [initialStock, setInitialStock] =
-    useState("0");
+  const [initialStock, setInitialStock] = useState("0");
 
-  const [
-    lowStockThreshold,
-    setLowStockThreshold,
-  ] = useState("5");
+  const [lowStockThreshold, setLowStockThreshold] = useState("5");
 
-  const [isFeatured, setIsFeatured] =
-    useState(false);
+  const [isFeatured, setIsFeatured] = useState(false);
 
-  const [isActive, setIsActive] =
-    useState(true);
+  const [isActive, setIsActive] = useState(true);
 
-  const [variants, setVariants] =
-    useState<ProductVariantDraft[]>([]);
+  const [variants, setVariants] = useState<ProductVariantDraft[]>([]);
 
-  const [
-    originalVariantIds,
-    setOriginalVariantIds,
-  ] = useState<number[]>([]);
+  const [originalVariantIds, setOriginalVariantIds] = useState<number[]>([]);
 
-  const [
-    existingMedia,
-    setExistingMedia,
-  ] = useState<ProductMedia[]>([]);
+  const [existingMedia, setExistingMedia] = useState<ProductMedia[]>([]);
 
-  const [
-    deletedMediaIds,
-    setDeletedMediaIds,
-  ] = useState<number[]>([]);
+  const [deletedMediaIds, setDeletedMediaIds] = useState<number[]>([]);
 
-  const [
-    pendingImages,
-    setPendingImages,
-  ] = useState<ProductImageDraft[]>([]);
+  const [pendingImages, setPendingImages] = useState<ProductImageDraft[]>([]);
 
-  const [
-    categoryModalVisible,
-    setCategoryModalVisible,
-  ] = useState(false);
+  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
 
-  const [isSaving, setIsSaving] =
-    useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [formError, setFormError] =
-    useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const categoriesQuery = useQuery({
     queryKey: ["categories"],
@@ -155,53 +92,31 @@ export function ProductForm({
   });
 
   const productQuery = useQuery({
-    queryKey: [
-      "admin-product",
-      productId,
-    ],
-    queryFn: () =>
-      getAdminProduct(
-        token!,
-        productId!,
-      ),
-    enabled:
-      Boolean(token) && isEditing,
+    queryKey: ["admin-product", productId],
+    queryFn: () => getAdminProduct(token!, productId!),
+    enabled: Boolean(token) && isEditing,
   });
 
   const variantsQuery = useQuery({
-    queryKey: [
-      "product-variants",
-      productId,
-    ],
-    queryFn: () =>
-      getProductVariants(productId!),
+    queryKey: ["product-variants", productId],
+    queryFn: () => getProductVariants(productId!),
     enabled: isEditing,
   });
 
   const mediaQuery = useQuery({
-    queryKey: [
-      "product-media",
-      productId,
-    ],
-    queryFn: () =>
-      getProductMedia(productId!),
+    queryKey: ["product-media", productId],
+    queryFn: () => getProductMedia(productId!),
     enabled: isEditing,
   });
 
-  const orderedCategories =
-    useMemo(
-      () =>
-        orderCategories(
-          categoriesQuery.data ?? [],
-        ),
-      [categoriesQuery.data],
-    );
+  const orderedCategories = useMemo(
+    () => orderCategories(categoriesQuery.data ?? []),
+    [categoriesQuery.data],
+  );
 
-  const selectedCategory =
-    orderedCategories.find(
-      (category) =>
-        category.id === categoryId,
-    );
+  const selectedCategory = orderedCategories.find(
+    (category) => category.id === categoryId,
+  );
 
   useEffect(() => {
     const product = productQuery.data;
@@ -213,32 +128,27 @@ export function ProductForm({
     // API data is intentionally copied into editable form state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setName(product.name);
-    setDescription(
-      product.description ?? "",
-    );
+    setDescription(product.description ?? "");
     setPrice(String(product.price));
-    setWeight(
-      product.weight === null
-        ? ""
-        : String(product.weight),
-    );
-    setSizeChart(
-      product.size_chart ?? "",
-    );
-    setCategoryId(
-      product.category_id,
-    );
-    setHasVariants(
-      product.has_variants,
-    );
-    setIsFeatured(
-      product.is_featured,
-    );
-    setIsActive(
-      product.is_active,
-    );
+    setWeight(product.weight === null ? "" : String(product.weight));
+    setSizeChart(product.size_chart ?? "");
+    setCategoryId(product.category_id);
+    setIsFeatured(product.is_featured);
+    setIsActive(product.is_active);
   }, [productQuery.data]);
+  useEffect(() => {
+    const product = productQuery.data;
+    const savedVariants = variantsQuery.data;
 
+    if (!product || !savedVariants) return;
+
+    const hasSelectableOptions = savedVariants.some((variant) =>
+      Boolean(variant.size?.trim() || variant.color_theme?.trim()),
+    );
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHasVariants(product.has_variants || hasSelectableOptions);
+  }, [productQuery.data, variantsQuery.data]);
   useEffect(() => {
     if (!variantsQuery.data) {
       return;
@@ -247,111 +157,69 @@ export function ProductForm({
     // API variants are intentionally copied into editable form state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setVariants(
-      variantsQuery.data.map(
-        (variant) => ({
-          clientId:
-            `saved-${variant.id}`,
-          id: variant.id,
-          variantCode:
-            variant.variant_code,
-          colorTheme:
-            variant.color_theme ?? "",
-          size:
-            variant.size ?? "",
-          stockQuantity:
-            String(
-              variant.stock_quantity,
-            ),
-          lowStockThreshold:
-            String(
-              variant
-                .low_stock_threshold,
-            ),
-          additionalPrice:
-            variant.additional_price ===
-            null
-              ? ""
-              : String(
-                  variant
-                    .additional_price,
-                ),
-        }),
-      ),
+      variantsQuery.data.map((variant) => ({
+        clientId: `saved-${variant.id}`,
+        id: variant.id,
+        variantCode: variant.variant_code,
+        colorTheme: variant.color_theme ?? "",
+        size: variant.size ?? "",
+        stockQuantity: String(variant.stock_quantity),
+        lowStockThreshold: String(variant.low_stock_threshold),
+        additionalPrice:
+          variant.additional_price === null
+            ? ""
+            : String(variant.additional_price),
+      })),
     );
 
-    setOriginalVariantIds(
-      variantsQuery.data.map(
-        (variant) => variant.id,
-      ),
-    );
+    setOriginalVariantIds(variantsQuery.data.map((variant) => variant.id));
   }, [variantsQuery.data]);
 
   useEffect(() => {
     if (mediaQuery.data) {
       // API media is intentionally copied into editable form state.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setExistingMedia(
-        mediaQuery.data,
-      );
+      setExistingMedia(mediaQuery.data);
     }
   }, [mediaQuery.data]);
 
-  function validateVariants():
-    string | null {
+  function validateVariants(): string | null {
     if (!hasVariants) {
       return null;
     }
-
+    if (
+      isEditing &&
+      productQuery.data?.has_variants === false &&
+      !variantsQuery.data?.some((variant) =>
+        Boolean(variant.size?.trim() || variant.color_theme?.trim()),
+      ) &&
+      originalVariantIds.some(
+        (id) => !variants.some((variant) => variant.id === id),
+      )
+    ) {
+      return "Keep the existing stock row and give it a size or color before saving.";
+    }
     if (variants.length === 0) {
-      return (
-        "Add at least one product variant."
-      );
+      return "Add at least one product variant.";
     }
 
-    for (
-      let index = 0;
-      index < variants.length;
-      index += 1
-    ) {
-      const variant =
-        variants[index];
+    for (let index = 0; index < variants.length; index += 1) {
+      const variant = variants[index];
 
-      if (
-        !variant.size.trim() &&
-        !variant.colorTheme.trim()
-      ) {
-        return (
-          `Variant ${index + 1} needs ` +
-          "a size or colour."
-        );
+      if (!variant.size.trim() && !variant.colorTheme.trim()) {
+        return `Variant ${index + 1} needs ` + "a size or colour.";
       }
 
-      const stock = Number(
-        variant.stockQuantity,
-      );
+      const stock = Number(variant.stockQuantity);
 
-      const threshold = Number(
-        variant.lowStockThreshold,
-      );
+      const threshold = Number(variant.lowStockThreshold);
 
-      if (
-        !Number.isInteger(stock) ||
-        stock < 0
-      ) {
-        return (
-          `Variant ${index + 1} has ` +
-          "invalid stock."
-        );
+      if (!Number.isInteger(stock) || stock < 0) {
+        return `Variant ${index + 1} has ` + "invalid stock.";
       }
 
-      if (
-        !Number.isInteger(threshold) ||
-        threshold < 0
-      ) {
-        return (
-          `Variant ${index + 1} has ` +
-          "an invalid warning level."
-        );
+      if (!Number.isInteger(threshold) || threshold < 0) {
+        return `Variant ${index + 1} has ` + "an invalid warning level.";
       }
     }
 
@@ -365,65 +233,39 @@ export function ProductForm({
 
     const cleanName = name.trim();
     const numericPrice = Number(price);
-    const numericInitialStock =
-      Number(initialStock);
-    const numericThreshold =
-      Number(lowStockThreshold);
+    const numericInitialStock = Number(initialStock);
+    const numericThreshold = Number(lowStockThreshold);
 
     if (cleanName.length < 2) {
-      setFormError(
-        "Enter a valid product name.",
-      );
+      setFormError("Enter a valid product name.");
       return;
     }
 
     if (!categoryId) {
-      setFormError(
-        "Select a category.",
-      );
+      setFormError("Select a category.");
       return;
     }
 
-    if (
-      !Number.isFinite(numericPrice) ||
-      numericPrice <= 0
-    ) {
-      setFormError(
-        "Enter a valid product price.",
-      );
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      setFormError("Enter a valid product price.");
       return;
     }
 
     if (
       !hasVariants &&
       !isEditing &&
-      (
-        !Number.isInteger(
-          numericInitialStock,
-        ) ||
-        numericInitialStock < 0
-      )
+      (!Number.isInteger(numericInitialStock) || numericInitialStock < 0)
     ) {
-      setFormError(
-        "Initial stock must be zero or greater.",
-      );
+      setFormError("Initial stock must be zero or greater.");
       return;
     }
 
-    if (
-      !Number.isInteger(
-        numericThreshold,
-      ) ||
-      numericThreshold < 0
-    ) {
-      setFormError(
-        "Low-stock warning must be zero or greater.",
-      );
+    if (!Number.isInteger(numericThreshold) || numericThreshold < 0) {
+      setFormError("Low-stock warning must be zero or greater.");
       return;
     }
 
-    const variantError =
-      validateVariants();
+    const variantError = validateVariants();
 
     if (variantError) {
       setFormError(variantError);
@@ -437,207 +279,116 @@ export function ProductForm({
       const commonData = {
         category_id: categoryId,
         name: cleanName,
-        description:
-          description.trim() || null,
+        description: description.trim() || null,
         price: numericPrice,
-        weight:
-          optionalNumber(weight),
-        size_chart:
-          sizeChart.trim() || null,
+        weight: optionalNumber(weight),
+        size_chart: sizeChart.trim() || null,
         is_featured: isFeatured,
         has_variants: hasVariants,
       };
 
-      const savedProduct =
-        isEditing
-          ? await updateProduct(
-              token,
-              productId,
-              {
-                ...commonData,
-                is_active: isActive,
-              },
-            )
-          : await createProduct(
-              token,
-              {
-                ...commonData,
-                initial_stock:
-                  hasVariants
-                    ? 0
-                    : numericInitialStock,
-                low_stock_threshold:
-                  numericThreshold,
-              },
-            );
-
-      if (hasVariants) {
-        const activeSavedIds =
-          variants
-            .map(
-              (variant) =>
-                variant.id,
-            )
-            .filter(
-              (
-                id,
-              ): id is number =>
-                typeof id ===
-                "number",
-            );
-
-        const deletedVariantIds =
-          originalVariantIds.filter(
-            (id) =>
-              !activeSavedIds.includes(
-                id,
-              ),
-          );
-
-        for (
-          const variantId
-          of deletedVariantIds
-        ) {
-          await deleteProductVariant(
-            token,
-            variantId,
-          );
-        }
-
-        for (
-          let index = 0;
-          index < variants.length;
-          index += 1
-        ) {
-          const variant =
-            variants[index];
-
-          
-
-          const variantData = {
-            variant_code:
-              variant.variantCode.trim() ||
-              undefined,
-            color_theme:
-              variant.colorTheme.trim() ||
-              null,
-            size:
-              variant.size.trim() ||
-              null,
-            stock_quantity:
-              Number(
-                variant.stockQuantity,
-              ),
-            low_stock_threshold:
-              Number(
-                variant
-                  .lowStockThreshold,
-              ),
-            additional_price:
-              optionalNumber(
-                variant
-                  .additionalPrice,
-              ),
+      const product = isEditing
+        ? { ...commonData, is_active: isActive }
+        : {
+            ...commonData,
+            initial_stock: hasVariants ? 0 : numericInitialStock,
+            low_stock_threshold: numericThreshold,
           };
 
-          if (variant.id) {
-            await updateProductVariant(
-              token,
-              variant.id,
-              variantData,
-            );
-          } else {
-            await createProductVariant(
-              token,
-              savedProduct.id,
-              variantData,
-            );
-          }
+      const variantDrafts = hasVariants ? variants : [];
+      const variantChanges = variantDrafts.map((variant) => ({
+        id: variant.id,
+        changes: {
+          variant_code: variant.variantCode.trim() || undefined,
+          color_theme: variant.colorTheme.trim() || null,
+          size: variant.size.trim() || null,
+          stock_quantity: Number(variant.stockQuantity),
+          low_stock_threshold: Number(variant.lowStockThreshold),
+          additional_price: optionalNumber(variant.additionalPrice),
+        },
+      }));
+
+      const variantUpdates = variantChanges.flatMap(({ id, changes }) =>
+        id === undefined ? [] : [{ id, changes }],
+      );
+      const retainedVariantIds = new Set(variantUpdates.map(({ id }) => id));
+
+      const remainingMedia = existingMedia.filter(
+        (media) => !deletedMediaIds.includes(media.id),
+      );
+      const originalMedia = mediaQuery.data ?? [];
+      const imageUpdates = remainingMedia.flatMap((media, index) => {
+        const original = originalMedia.find((item) => item.id === media.id);
+
+        return original?.display_order === index
+          ? []
+          : [{ id: media.id, display_order: index, alt_text: media.alt_text }];
+      });
+      const nextDisplayOrder = remainingMedia.length;
+
+      const newImages = pendingImages.map((image, index) => ({
+        file_key: `image_${index}`,
+        display_order: nextDisplayOrder + index,
+        alt_text: cleanName,
+      }));
+
+      const selectedPrimaryIndex = pendingImages.findIndex(
+        (image) => image.isPrimary,
+      );
+      const firstRemainingMedia = remainingMedia[0];
+      const selectedExistingPrimary = remainingMedia.find(
+        (media) => media.is_primary,
+      );
+      let primaryImage: { file_key: string } | { media_id: number } | undefined;
+
+      if (selectedPrimaryIndex >= 0) {
+        primaryImage = { file_key: newImages[selectedPrimaryIndex].file_key };
+      } else if (selectedExistingPrimary) {
+        primaryImage = { media_id: selectedExistingPrimary.id };
+      } else {
+        if (firstRemainingMedia) {
+          primaryImage = { media_id: firstRemainingMedia.id };
+        } else if (newImages[0]) {
+          primaryImage = { file_key: newImages[0].file_key };
         }
       }
 
-      for (
-        const mediaId
-        of deletedMediaIds
-      ) {
-        await deleteProductMedia(
-          token,
-          mediaId,
-        );
-      }
-
-      const remainingMediaCount =
-        existingMedia.filter(
-          (media) =>
-            !deletedMediaIds.includes(
-              media.id,
-            ),
-        ).length;
-
-      for (
-        let index = 0;
-        index < pendingImages.length;
-        index += 1
-      ) {
-        const image =
-          pendingImages[index];
-
-        await uploadProductImage(
-          token,
-          {
-            productId:
-              savedProduct.id,
-            uri: image.uri,
-            fileName:
-              image.fileName,
-            mimeType:
-              image.mimeType,
-            displayOrder:
-              remainingMediaCount +
-              index,
-            isPrimary:
-              image.isPrimary ||
-              (
-                remainingMediaCount ===
-                  0 &&
-                index === 0
-              ),
-            altText:
-              savedProduct.name,
-          },
-        );
-      }
-
+      const savedProduct = await saveProductEditor(
+        token,
+        isEditing ? productId : undefined,
+        {
+          product,
+          new_variants: variantChanges
+            .filter(({ id }) => id === undefined)
+            .map(({ changes }) => changes),
+          variant_updates: variantUpdates,
+          delete_variant_ids: hasVariants
+            ? originalVariantIds.filter((id) => !retainedVariantIds.has(id))
+            : [],
+          delete_image_ids: deletedMediaIds,
+          image_updates: imageUpdates,
+          new_images: newImages,
+          primary_image: primaryImage,
+        },
+        pendingImages,
+      );
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: [
-            "admin-products",
-          ],
+          queryKey: ["admin-products"],
         }),
         queryClient.invalidateQueries({
-          queryKey: [
-            "admin-product",
-            savedProduct.id,
-          ],
+          queryKey: ["admin-product", savedProduct.id],
         }),
         queryClient.invalidateQueries({
-          queryKey: [
-            "product-variants",
-            savedProduct.id,
-          ],
+          queryKey: ["product-variants", savedProduct.id],
         }),
         queryClient.invalidateQueries({
-          queryKey: [
-            "product-media",
-            savedProduct.id,
-          ],
+          queryKey: ["product-media", savedProduct.id],
         }),
       ]);
 
       Alert.alert(
-        isEditing
-          ? "Product updated"
-          : "Product created",
+        isEditing ? "Product updated" : "Product created",
         "Product details, images and variants were saved.",
         [
           {
@@ -649,12 +400,9 @@ export function ProductForm({
               }
 
               router.replace({
-                pathname:
-                  "/product/[id]",
+                pathname: "/product/[id]",
                 params: {
-                  id: String(
-                    savedProduct.id,
-                  ),
+                  id: String(savedProduct.id),
                 },
               });
             },
@@ -674,34 +422,21 @@ export function ProductForm({
 
   const isLoading =
     isEditing &&
-    (
-      productQuery.isLoading ||
-      variantsQuery.isLoading ||
-      mediaQuery.isLoading
-    );
+    (productQuery.isLoading || variantsQuery.isLoading || mediaQuery.isLoading);
 
   if (isLoading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator
-          size="large"
-          color={colors.primary}
-        />
+        <ActivityIndicator size="large" color={colors.primary} />
 
-        <Text style={styles.centerText}>
-          Loading product…
-        </Text>
+        <Text style={styles.centerText}>Loading product…</Text>
       </View>
     );
   }
 
   if (
     isEditing &&
-    (
-      productQuery.isError ||
-      variantsQuery.isError ||
-      mediaQuery.isError
-    )
+    (productQuery.isError || variantsQuery.isError || mediaQuery.isError)
   ) {
     return (
       <View style={styles.center}>
@@ -711,9 +446,7 @@ export function ProductForm({
           color={colors.danger}
         />
 
-        <Text style={styles.errorTitle}>
-          Product could not be loaded
-        </Text>
+        <Text style={styles.errorTitle}>Product could not be loaded</Text>
       </View>
     );
   }
@@ -721,18 +454,10 @@ export function ProductForm({
   return (
     <SafeAreaContainer
       style={styles.safeArea}
-      edges={[
-        "top",
-        "bottom",
-        "left",
-        "right",
-      ]}
+      edges={["top", "bottom", "left", "right"]}
     >
       <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
+        <Pressable onPress={() => router.back()} style={styles.backButton}>
           <MaterialCommunityIcons
             name="arrow-left"
             size={23}
@@ -742,70 +467,47 @@ export function ProductForm({
 
         <View style={styles.headerText}>
           <Text style={styles.headerTitle}>
-            {isEditing
-              ? "Edit Product"
-              : "Add Product"}
+            {isEditing ? "Edit Product" : "Add Product"}
           </Text>
 
-          <Text
-            style={styles.headerSubtitle}
-          >
-            {productQuery.data
-              ?.product_code ??
-              "Code generated automatically"}
+          <Text style={styles.headerSubtitle}>
+            {productQuery.data?.product_code ?? "Code generated automatically"}
           </Text>
         </View>
       </View>
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={
-          styles.scrollContent
-        }
+        contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.firstRow}>
           <View style={styles.detailsPanel}>
-            <Text style={styles.panelTitle}>
-              Product Details
-            </Text>
+            <Text style={styles.panelTitle}>Product Details</Text>
 
-            <Text style={styles.label}>
-              Name
-            </Text>
+            <Text style={styles.label}>Name</Text>
 
             <TextInput
               value={name}
               onChangeText={setName}
               placeholder="Product name"
-              placeholderTextColor={
-                colors.textMuted
-              }
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
 
-            <Text style={styles.label}>
-              Category
-            </Text>
+            <Text style={styles.label}>Category</Text>
 
             <Pressable
-              onPress={() =>
-                setCategoryModalVisible(
-                  true,
-                )
-              }
+              onPress={() => setCategoryModalVisible(true)}
               style={styles.select}
             >
               <Text
                 numberOfLines={2}
                 style={[
                   styles.selectText,
-                  !selectedCategory &&
-                    styles.placeholder,
+                  !selectedCategory && styles.placeholder,
                 ]}
               >
-                {selectedCategory
-                  ? selectedCategory.name
-                  : "Select"}
+                {selectedCategory ? selectedCategory.name : "Select"}
               </Text>
 
               <MaterialCommunityIcons
@@ -815,129 +517,92 @@ export function ProductForm({
               />
             </Pressable>
 
-            <Text style={styles.label}>
-              Price
-            </Text>
+            <Text style={styles.label}>Price</Text>
 
             <TextInput
               value={price}
               onChangeText={setPrice}
               keyboardType="decimal-pad"
               placeholder="0"
-              placeholderTextColor={
-                colors.textMuted
-              }
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
 
-            <Text style={styles.label}>
-              Weight
-            </Text>
+            <Text style={styles.label}>Weight</Text>
 
             <TextInput
               value={weight}
               onChangeText={setWeight}
               keyboardType="decimal-pad"
               placeholder="Optional"
-              placeholderTextColor={
-                colors.textMuted
-              }
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
 
-            <Text style={styles.label}>
-              Description
-            </Text>
+            <Text style={styles.label}>Description</Text>
 
             <TextInput
               value={description}
-              onChangeText={
-                setDescription
-              }
+              onChangeText={setDescription}
               placeholder="Description"
-              placeholderTextColor={
-                colors.textMuted
-              }
+              placeholderTextColor={colors.textMuted}
               multiline
               textAlignVertical="top"
-              style={[
-                styles.input,
-                styles.textArea,
-              ]}
+              style={[styles.input, styles.textArea]}
             />
 
-            <Text style={styles.label}>
-              Size information
-            </Text>
+            <Text style={styles.label}>Size information</Text>
 
             <TextInput
               value={sizeChart}
               onChangeText={setSizeChart}
               placeholder="Optional"
-              placeholderTextColor={
-                colors.textMuted
-              }
+              placeholderTextColor={colors.textMuted}
               multiline
               textAlignVertical="top"
-              style={[
-                styles.input,
-                styles.shortArea,
-              ]}
+              style={[styles.input, styles.shortArea]}
             />
 
             <View style={styles.switchRow}>
-              <Text
-                style={styles.switchLabel}
-              >
-                Has variants
-              </Text>
+              <Text style={styles.switchLabel}>Has variants</Text>
 
               <Switch
                 value={hasVariants}
-                disabled={isEditing}
-                onValueChange={
-                  setHasVariants
+                disabled={
+                  isSaving ||
+                  (isEditing &&
+                    (productQuery.data?.has_variants === true ||
+                      variantsQuery.data?.some((variant) =>
+                        Boolean(
+                          variant.size?.trim() || variant.color_theme?.trim(),
+                        ),
+                      ) === true))
                 }
+                onValueChange={setHasVariants}
                 trackColor={{
                   false: colors.border,
-                  true:
-                    colors.primarySoft,
+                  true: colors.primarySoft,
                 }}
-                thumbColor={
-                  hasVariants
-                    ? colors.primary
-                    : colors.textMuted
-                }
+                thumbColor={hasVariants ? colors.primary : colors.textMuted}
               />
             </View>
 
-            {!hasVariants &&
-            !isEditing ? (
+            {!hasVariants && !isEditing ? (
               <>
-                <Text style={styles.label}>
-                  Initial stock
-                </Text>
+                <Text style={styles.label}>Initial stock</Text>
 
                 <TextInput
                   value={initialStock}
-                  onChangeText={
-                    setInitialStock
-                  }
+                  onChangeText={setInitialStock}
                   keyboardType="number-pad"
                   style={styles.input}
                 />
 
-                <Text style={styles.label}>
-                  Low-stock warning
-                </Text>
+                <Text style={styles.label}>Low-stock warning</Text>
 
                 <TextInput
-                  value={
-                    lowStockThreshold
-                  }
-                  onChangeText={
-                    setLowStockThreshold
-                  }
+                  value={lowStockThreshold}
+                  onChangeText={setLowStockThreshold}
                   keyboardType="number-pad"
                   style={styles.input}
                 />
@@ -945,58 +610,31 @@ export function ProductForm({
             ) : null}
 
             <View style={styles.switchRow}>
-              <Text
-                style={styles.switchLabel}
-              >
-                Featured
-              </Text>
+              <Text style={styles.switchLabel}>Featured</Text>
 
               <Switch
                 value={isFeatured}
-                onValueChange={
-                  setIsFeatured
-                }
+                onValueChange={setIsFeatured}
                 trackColor={{
                   false: colors.border,
-                  true:
-                    colors.primarySoft,
+                  true: colors.primarySoft,
                 }}
-                thumbColor={
-                  isFeatured
-                    ? colors.primary
-                    : colors.textMuted
-                }
+                thumbColor={isFeatured ? colors.primary : colors.textMuted}
               />
             </View>
 
             {isEditing ? (
-              <View
-                style={styles.switchRow}
-              >
-                <Text
-                  style={
-                    styles.switchLabel
-                  }
-                >
-                  Active
-                </Text>
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>Active</Text>
 
                 <Switch
                   value={isActive}
-                  onValueChange={
-                    setIsActive
-                  }
+                  onValueChange={setIsActive}
                   trackColor={{
-                    false:
-                      colors.border,
-                    true:
-                      colors.primarySoft,
+                    false: colors.border,
+                    true: colors.primarySoft,
                   }}
-                  thumbColor={
-                    isActive
-                      ? colors.primary
-                      : colors.textMuted
-                  }
+                  thumbColor={isActive ? colors.primary : colors.textMuted}
                 />
               </View>
             ) : null}
@@ -1005,21 +643,41 @@ export function ProductForm({
           <View style={styles.imagesPanel}>
             <ProductImageEditor
               disabled={isSaving}
-              existingMedia={
-                existingMedia
-              }
-              deletedMediaIds={
-                deletedMediaIds
-              }
-              pendingImages={
-                pendingImages
-              }
-              onDeletedMediaIdsChange={
-                setDeletedMediaIds
-              }
-              onPendingImagesChange={
-                setPendingImages
-              }
+              existingMedia={existingMedia}
+              onMoveExistingImage={(mediaId, direction) => {
+                setExistingMedia((current) => {
+                  const visible = current.filter(
+                    (item) => !deletedMediaIds.includes(item.id),
+                  );
+                  const from = visible.findIndex((item) => item.id === mediaId);
+                  const to = from + direction;
+
+                  if (from < 0 || to < 0 || to >= visible.length)
+                    return current;
+
+                  [visible[from], visible[to]] = [visible[to], visible[from]];
+
+                  let index = 0;
+                  return current.map((item) =>
+                    deletedMediaIds.includes(item.id) ? item : visible[index++],
+                  );
+                });
+              }}
+              onSelectExistingPrimary={(mediaId) => {
+                setExistingMedia((current) =>
+                  current.map((media) => ({
+                    ...media,
+                    is_primary: media.id === mediaId,
+                  })),
+                );
+                setPendingImages((current) =>
+                  current.map((image) => ({ ...image, isPrimary: false })),
+                );
+              }}
+              deletedMediaIds={deletedMediaIds}
+              pendingImages={pendingImages}
+              onDeletedMediaIdsChange={setDeletedMediaIds}
+              onPendingImagesChange={setPendingImages}
             />
           </View>
         </View>
@@ -1039,29 +697,21 @@ export function ProductForm({
               color={colors.danger}
             />
 
-            <Text style={styles.errorText}>
-              {formError}
-            </Text>
+            <Text style={styles.errorText}>{formError}</Text>
           </View>
         ) : null}
 
         <Pressable
           disabled={isSaving}
-          onPress={() =>
-            void handleSave()
-          }
+          onPress={() => void handleSave()}
           style={({ pressed }) => [
             styles.saveButton,
-            pressed &&
-              styles.saveButtonPressed,
-            isSaving &&
-              styles.buttonDisabled,
+            pressed && styles.saveButtonPressed,
+            isSaving && styles.buttonDisabled,
           ]}
         >
           {isSaving ? (
-            <ActivityIndicator
-              color="#FFFFFF"
-            />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
               <MaterialCommunityIcons
@@ -1070,12 +720,8 @@ export function ProductForm({
                 color="#FFFFFF"
               />
 
-              <Text
-                style={styles.saveText}
-              >
-                {isEditing
-                  ? "Update Product"
-                  : "Create Product"}
+              <Text style={styles.saveText}>
+                {isEditing ? "Update Product" : "Create Product"}
               </Text>
             </>
           )}
@@ -1086,31 +732,17 @@ export function ProductForm({
         visible={categoryModalVisible}
         transparent
         animationType="slide"
-        onRequestClose={() =>
-          setCategoryModalVisible(false)
-        }
+        onRequestClose={() => setCategoryModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
           <SafeAreaContainer
             style={styles.modalSheet}
-            edges={[
-              "bottom",
-              "left",
-              "right",
-            ]}
+            edges={["bottom", "left", "right"]}
           >
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Select Category
-              </Text>
+              <Text style={styles.modalTitle}>Select Category</Text>
 
-              <Pressable
-                onPress={() =>
-                  setCategoryModalVisible(
-                    false,
-                  )
-                }
-              >
+              <Pressable onPress={() => setCategoryModalVisible(false)}>
                 <MaterialCommunityIcons
                   name="close"
                   size={25}
@@ -1120,50 +752,37 @@ export function ProductForm({
             </View>
 
             <ScrollView>
-              {orderedCategories.map(
-                (category) => (
-                  <Pressable
-                    key={category.id}
-                    onPress={() => {
-                      setCategoryId(
-                        category.id,
-                      );
-                      setCategoryModalVisible(
-                        false,
-                      );
-                    }}
+              {orderedCategories.map((category) => (
+                <Pressable
+                  key={category.id}
+                  onPress={() => {
+                    setCategoryId(category.id);
+                    setCategoryModalVisible(false);
+                  }}
+                  style={[
+                    styles.categoryOption,
+                    category.parent_id === null && styles.mainCategory,
+                    category.id === categoryId && styles.selectedOption,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.categoryOption,
-                      category.parent_id ===
-                        null &&
-                        styles.mainCategory,
-                      category.id ===
-                        categoryId &&
-                        styles.selectedOption,
+                      styles.categoryText,
+                      category.parent_id === null && styles.mainCategoryText,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.categoryText,
-                        category.parent_id ===
-                          null &&
-                          styles.mainCategoryText,
-                      ]}
-                    >
-                      {category.displayName}
-                    </Text>
+                    {category.displayName}
+                  </Text>
 
-                    {category.id ===
-                    categoryId ? (
-                      <MaterialCommunityIcons
-                        name="check"
-                        size={20}
-                        color={colors.primary}
-                      />
-                    ) : null}
-                  </Pressable>
-                ),
-              )}
+                  {category.id === categoryId ? (
+                    <MaterialCommunityIcons
+                      name="check"
+                      size={20}
+                      color={colors.primary}
+                    />
+                  ) : null}
+                </Pressable>
+              ))}
             </ScrollView>
           </SafeAreaContainer>
         </View>
@@ -1349,8 +968,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor:
-      "rgba(0,0,0,0.44)",
+    backgroundColor: "rgba(0,0,0,0.44)",
   },
   modalSheet: {
     maxHeight: "78%",

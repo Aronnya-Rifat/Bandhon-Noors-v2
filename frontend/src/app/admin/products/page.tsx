@@ -6,16 +6,17 @@ import AdminMediaManager, {
   type PreparedProductImage,
 } from "@/components/admin/AdminMediaManager";
 import AdminProductForm from "@/components/admin/AdminProductForm";
-import AdminVariantManager from "@/components/admin/AdminVariantManager";
+import AdminVariantDraftEditor, {
+  type WebsiteVariantDraft,
+} from "@/components/admin/AdminVariantDraftEditor";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 import {
-  createAdminProduct,
+  saveAdminProductEditor,
   getAdminProducts,
   getAdminProductVariants,
   updateAdminProduct,
   getAdminProductMedia,
-  uploadAdminProductImage,
 } from "@/services/admin-service";
 import { getCategories } from "@/services/category-service";
 import { useAuthStore } from "@/store/auth-store";
@@ -34,12 +35,21 @@ export default function AdminProductsPage() {
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [hasVariants, setHasVariants] = useState(false);
-    const [
-    pendingImages,
-    setPendingImages,
-  ] = useState<PreparedProductImage[]>([]);
+  const [pendingImages, setPendingImages] = useState<PreparedProductImage[]>(
+    [],
+  );
   const [editorKey, setEditorKey] = useState(0);
-
+  const editorLoadId = useRef(0);
+  const [loadingDraft, setLoadingDraft] = useState(false);
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
+  const [variantDrafts, setVariantDrafts] = useState<WebsiteVariantDraft[]>([]);
+  const [originalVariantIds, setOriginalVariantIds] = useState<number[]>([]);
+  const [protectedStockIds, setProtectedStockIds] = useState<number[]>([]);
+  const [removedPhotoIds, setRemovedPhotoIds] = useState<number[]>([]);
+  const [photoOrderIds, setPhotoOrderIds] = useState<number[]>([]);
+  const [selectedExistingPrimaryId, setSelectedExistingPrimaryId] = useState<
+    number | null
+  >(null);
   const [query, setQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
     null,
@@ -123,17 +133,22 @@ export default function AdminProductsPage() {
     }, 0);
   }
   function clearPendingImages() {
-    pendingImages.forEach(
-      (image) => {
-        URL.revokeObjectURL(
-          image.previewUrl,
-        );
-      },
-    );
+    pendingImages.forEach((image) => {
+      URL.revokeObjectURL(image.previewUrl);
+    });
 
     setPendingImages([]);
   }
   function startNewProduct() {
+    editorLoadId.current += 1;
+    setLoadingDraft(false);
+    setDraftLoadFailed(false);
+    setVariantDrafts([]);
+    setOriginalVariantIds([]);
+    setProtectedStockIds([]);
+    setRemovedPhotoIds([]);
+    setPhotoOrderIds([]);
+    setSelectedExistingPrimaryId(null);
     clearPendingImages();
     setEditingProduct(null);
     setEditorKey((current) => current + 1);
@@ -142,9 +157,19 @@ export default function AdminProductsPage() {
     scrollToEditor();
     setHasVariants(false);
   }
-
   async function startEditing(product: Product) {
+    if (isSaving) return;
+
+    const loadId = ++editorLoadId.current;
     clearPendingImages();
+    setRemovedPhotoIds([]);
+    setPhotoOrderIds([]);
+    setSelectedExistingPrimaryId(null);
+    setVariantDrafts([]);
+    setOriginalVariantIds([]);
+    setProtectedStockIds([]);
+    setLoadingDraft(true);
+    setDraftLoadFailed(false);
     setEditingProduct(product);
     setHasVariants(product.has_variants);
     setEditorKey((current) => current + 1);
@@ -153,129 +178,213 @@ export default function AdminProductsPage() {
     scrollToEditor();
 
     try {
-      const variants = await getAdminProductVariants(product.id);
+      const rows = await getAdminProductVariants(product.id);
+      if (loadId !== editorLoadId.current) return;
 
-      setHasVariants(variants.length > 0);
+      const hasOptions = rows.some((row) =>
+        Boolean(row.color_theme?.trim() || row.size?.trim()),
+      );
+      const ids = rows.map((row) => row.id);
+
+      setOriginalVariantIds(ids);
+      setProtectedStockIds(!product.has_variants && !hasOptions ? ids : []);
+      setHasVariants(product.has_variants || hasOptions);
+      setVariantDrafts(
+        rows.map((row) => ({
+          key: `saved-${row.id}`,
+          id: row.id,
+          code: row.variant_code,
+          color: row.color_theme ?? "",
+          size: row.size ?? "",
+          stock: String(row.stock_quantity),
+          threshold: String(row.low_stock_threshold),
+          additionalPrice:
+            row.additional_price === null ? "" : String(row.additional_price),
+        })),
+      );
     } catch {
-      setError("Unable to check this product's variants.");
+      if (loadId !== editorLoadId.current) return;
+      setDraftLoadFailed(true);
+      setError("Unable to load variants. Reopen the product before saving.");
+    } finally {
+      if (loadId === editorLoadId.current) setLoadingDraft(false);
     }
   }
 
-    async function saveProduct(
-    data:
-      | AdminProductCreate
-      | AdminProductUpdate,
-  ) {
-    if (!token) {
-      return;
-    }
+  async function saveProduct(data: AdminProductCreate | AdminProductUpdate) {
+    if (!token || isSaving || loadingDraft || draftLoadFailed) return;
 
     setError(null);
     setMessage(null);
     setIsSaving(true);
 
     try {
-      const savedProduct =
-        editingProduct
-          ? await updateAdminProduct(
-              token,
-              editingProduct.id,
-              data as AdminProductUpdate,
-            )
-          : await createAdminProduct(
-              token,
-              data as AdminProductCreate,
-            );
+      const rows = hasVariants ? variantDrafts : [];
+      const retainedIds = new Set(rows.map((row) => row.id));
+      const deleteVariantIds = hasVariants
+        ? originalVariantIds.filter((id) => !retainedIds.has(id))
+        : [];
 
-      if (pendingImages.length > 0) {
-        const existingMedia =
-          await getAdminProductMedia(
-            savedProduct.id,
-          );
-
-        for (
-          let index = 0;
-          index < pendingImages.length;
-          index += 1
-        ) {
-          const image =
-            pendingImages[index];
-
-          await uploadAdminProductImage(
-            token,
-            savedProduct.id,
-            image.file,
-            {
-              altText:
-                image.altText ||
-                savedProduct.name,
-              displayOrder:
-                existingMedia.length +
-                index,
-              isPrimary:
-                image.isPrimary ||
-                (
-                  existingMedia.length ===
-                    0 &&
-                  index === 0
-                ),
-            },
-          );
-        }
+      if (editingProduct?.has_variants && !hasVariants) {
+        throw new Error(
+          "Keep variants enabled when editing this variant product.",
+        );
       }
 
-      setProducts((items) => {
-        const productExists =
-          items.some(
-            (item) =>
-              item.id ===
-              savedProduct.id,
-          );
+      if (hasVariants && rows.length === 0) {
+        throw new Error("Add at least one variant.");
+      }
 
-        if (!productExists) {
-          return [
-            savedProduct,
-            ...items,
-          ];
+      if (hasVariants && protectedStockIds.some((id) => !retainedIds.has(id))) {
+        throw new Error(
+          "Keep the existing stock row and give it a size or color.",
+        );
+      }
+
+      const variantChanges = rows.map((row) => {
+        const stock = Number(row.stock);
+        const threshold = Number(row.threshold);
+        const additionalPrice = row.additionalPrice.trim()
+          ? Number(row.additionalPrice)
+          : null;
+
+        if (!row.color.trim() && !row.size.trim()) {
+          throw new Error("Enter a color or size for each variant.");
+        }
+        if (
+          !row.stock.trim() ||
+          !row.threshold.trim() ||
+          !Number.isSafeInteger(stock) ||
+          stock < 0 ||
+          !Number.isSafeInteger(threshold) ||
+          threshold < 0 ||
+          (additionalPrice !== null && !Number.isFinite(additionalPrice))
+        ) {
+          throw new Error(
+            "Check the stock, threshold, and additional price for each variant.",
+          );
         }
 
-        return items.map(
-          (item) =>
-            item.id ===
-            savedProduct.id
-              ? savedProduct
-              : item,
+        return {
+          id: row.id,
+          changes: {
+            variant_code: row.code.trim() || undefined,
+            color_theme: row.color.trim() || null,
+            size: row.size.trim() || null,
+            stock_quantity: stock,
+            low_stock_threshold: threshold,
+            additional_price: additionalPrice,
+          },
+        };
+      });
+
+      const hasPhotoChanges =
+        pendingImages.length > 0 ||
+        removedPhotoIds.length > 0 ||
+        photoOrderIds.length > 0 ||
+        selectedExistingPrimaryId !== null;
+
+      const media =
+        editingProduct && hasPhotoChanges
+          ? await getAdminProductMedia(editingProduct.id)
+          : [];
+
+      const remainingMedia = media.filter(
+        (item) => !removedPhotoIds.includes(item.id),
+      );
+      const orderById = new Map(photoOrderIds.map((id, index) => [id, index]));
+
+      if (photoOrderIds.length > 0) {
+        remainingMedia.sort(
+          (a, b) =>
+            (orderById.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+            (orderById.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+        );
+      }
+
+      const imageUpdates =
+        photoOrderIds.length > 0
+          ? remainingMedia.flatMap((item, index) =>
+              item.display_order === index
+                ? []
+                : [
+                    {
+                      id: item.id,
+                      display_order: index,
+                      alt_text: item.alt_text,
+                    },
+                  ],
+            )
+          : [];
+
+      const nextOrder =
+        photoOrderIds.length > 0
+          ? remainingMedia.length
+          : Math.max(-1, ...remainingMedia.map((item) => item.display_order)) +
+            1;
+      const files = new Map<string, File>();
+
+      const newImages = pendingImages.map((image, index) => {
+        const fileKey = `image_${index}`;
+        files.set(fileKey, image.file);
+        return {
+          file_key: fileKey,
+          display_order: nextOrder + index,
+          alt_text:
+            image.altText.trim() || data.name || editingProduct?.name || null,
+        };
+      });
+
+      const primaryIndex = pendingImages.findIndex((image) => image.isPrimary);
+      let primaryImage: { file_key: string } | { media_id: number } | undefined;
+
+      if (primaryIndex >= 0) {
+        primaryImage = { file_key: newImages[primaryIndex].file_key };
+      } else if (
+        selectedExistingPrimaryId !== null &&
+        remainingMedia.some((item) => item.id === selectedExistingPrimaryId)
+      ) {
+        primaryImage = { media_id: selectedExistingPrimaryId };
+      } else if (!remainingMedia.some((item) => item.is_primary)) {
+        if (remainingMedia[0])
+          primaryImage = { media_id: remainingMedia[0].id };
+        else if (newImages[0])
+          primaryImage = { file_key: newImages[0].file_key };
+      }
+
+      const savedProduct = await saveAdminProductEditor(
+        token,
+        editingProduct?.id ?? null,
+        {
+          product: { ...data, has_variants: hasVariants },
+          new_variants: variantChanges
+            .filter((row) => row.id === undefined)
+            .map((row) => row.changes),
+          variant_updates: variantChanges.flatMap((row) =>
+            row.id === undefined ? [] : [{ id: row.id, changes: row.changes }],
+          ),
+          delete_variant_ids: deleteVariantIds,
+          delete_image_ids: removedPhotoIds,
+          image_updates: imageUpdates,
+          new_images: newImages,
+          primary_image: primaryImage,
+        },
+        files,
+      );
+      setProducts((items) => {
+        const productExists = items.some((item) => item.id === savedProduct.id);
+
+        if (!productExists) {
+          return [savedProduct, ...items];
+        }
+
+        return items.map((item) =>
+          item.id === savedProduct.id ? savedProduct : item,
         );
       });
 
-      clearPendingImages();
-
-      setEditingProduct(
-        savedProduct,
-      );
-
-      setHasVariants(
-        savedProduct.has_variants,
-      );
-
-      setEditorKey(
-        (current) =>
-          current + 1,
-      );
-
-      setMessage(
-        pendingImages.length > 0
-          ? `Product saved and ${pendingImages.length} image${
-              pendingImages.length === 1
-                ? ""
-                : "s"
-            } uploaded.`
-          : editingProduct
-            ? "Product updated."
-            : savedProduct.has_variants
-              ? "Product created. You can now manage its variants."
-              : "Product created with its initial stock.",
-      );
+      startNewProduct();
+      setMessage(editingProduct ? "Product updated." : "Product created.");
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -373,7 +482,7 @@ export default function AdminProductsPage() {
           </p>
         )}
 
-                <div
+        <div
           className="
             mt-5
             grid
@@ -385,74 +494,61 @@ export default function AdminProductsPage() {
           <div className="min-w-0">
             <AdminProductForm
               key={`${editorKey}-${editingProduct?.id ?? "new"}`}
-              product={
-                editingProduct ??
-                undefined
-              }
+              product={editingProduct ?? undefined}
               categories={categories}
-              isSubmitting={
-                isSaving
-              }
+              isSubmitting={isSaving}
               error={error}
-              hasVariants={
-                hasVariants
-              }
-              onHasVariantsChange={
-                setHasVariants
-              }
-              onSubmit={
-                saveProduct
-              }
+              hasVariants={hasVariants}
+              onHasVariantsChange={setHasVariants}
+              onSubmit={saveProduct}
             />
           </div>
 
           <div className="min-w-0">
             <AdminMediaManager
               key={`media-${editingProduct?.id ?? "new"}-${editorKey}`}
-              productId={
-                editingProduct?.id
-              }
-              pendingImages={
-                pendingImages
-              }
-              onPendingImagesChange={
-                setPendingImages
+              productId={editingProduct?.id}
+              pendingImages={pendingImages}
+              onPendingImagesChange={setPendingImages}
+              onExistingPhotoOrderChange={setPhotoOrderIds}
+              selectedExistingPrimaryId={selectedExistingPrimaryId}
+              onSelectExistingPrimary={(id) => {
+                setSelectedExistingPrimaryId(id);
+                setPendingImages((images) =>
+                  images.map((image) => ({ ...image, isPrimary: false })),
+                );
+              }}
+              onQueueMediaRemoval={(mediaId) =>
+                setRemovedPhotoIds((ids) => [...new Set([...ids, mediaId])])
               }
               disabled={isSaving}
             />
           </div>
         </div>
 
-                <div className="mt-5">
-          {editingProduct &&
-          hasVariants ? (
-            <AdminVariantManager
-              key={`variants-${editingProduct.id}`}
-              productId={
-                editingProduct.id
-              }
+        <div className="mt-5">
+          {loadingDraft ? (
+            <p className="text-sm text-gray-600">Loading saved variants…</p>
+          ) : !draftLoadFailed && hasVariants ? (
+            <AdminVariantDraftEditor
+              variants={variantDrafts}
+              onChange={setVariantDrafts}
+              disabled={isSaving}
             />
           ) : (
-            <section className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-semibold text-purple-950">
-                Product Variants
-              </h2>
-
-              <p className="mt-2 text-sm leading-6 text-gray-500">
-                {hasVariants
-                  ? "Create the product using the button below. Variant controls will appear here immediately after its product code is generated."
-                  : "Enable “This product has variants” in Product Details to add selectable sizes, colours and stock quantities."}
-              </p>
-            </section>
+            <p className="text-sm text-gray-600">
+              Enable “This product has variants” to add sizes, colors, and stock
+              quantities.
+            </p>
           )}
         </div>
       </div>
-              <div className="mt-5 flex justify-end rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
-          <button
-            type="submit"
-            form="admin-product-form"
-            disabled={isSaving}
-            className="
+      <div className="mt-5 flex justify-end rounded-2xl border border-purple-100 bg-white p-5 shadow-sm">
+        <button
+          type="submit"
+          form="admin-product-form"
+          disabled={isSaving}
+          className="
               min-w-56
               rounded-xl
               bg-purple-700
@@ -465,13 +561,13 @@ export default function AdminProductsPage() {
               disabled:cursor-not-allowed
               disabled:opacity-50
             "
-          >
-            {isSaving
-              ? "Saving product..."
-              : editingProduct
-                ? "Update Product"
-                : "Create Product"}
-          </button>
+        >
+          {isSaving
+            ? "Saving product..."
+            : editingProduct
+              ? "Update Product"
+              : "Create Product"}
+        </button>
       </div>
       <section className="mt-12 border-t border-gray-300 pt-8">
         <div className="flex flex-wrap items-center justify-between gap-4">

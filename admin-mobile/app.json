@@ -14,7 +14,8 @@
       "package": "com.bandhonnoors.admin",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/images/bandhon-noors-logo-padded.png",
+        "backgroundColor": "#FFF4E2"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"

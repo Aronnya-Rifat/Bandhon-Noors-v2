@@ -13,6 +13,8 @@ def create_variant(
     db: Session,
     product_id: int,
     data: VariantCreate,
+        *,
+    commit: bool = True,
 ) -> ProductVariant:
     """
     Create a product variant.
@@ -88,13 +90,17 @@ def create_variant(
                 f"-V{variant.id:04d}"
             )
 
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         db.refresh(variant)
 
         return variant
 
     except Exception:
-        db.rollback()
+        if commit:
+            db.rollback()
         raise
 
 def get_variants(
@@ -147,6 +153,8 @@ def update_variant(
     db: Session,
     variant_id: int,
     data: VariantUpdate,
+        *,
+    commit: bool = True,
 ) -> ProductVariant:
     """
     Update variant.
@@ -203,7 +211,10 @@ def update_variant(
         )
 
 
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     db.refresh(variant)
 
     return variant
@@ -213,6 +224,8 @@ def update_variant(
 def delete_variant(
     db: Session,
     variant_id: int,
+        *,
+    commit: bool = True,
 ) -> ProductVariant:
     """
     Delete variant.
@@ -227,6 +240,9 @@ def delete_variant(
     )
 
     db.delete(variant)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
     return variant

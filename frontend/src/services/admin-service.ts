@@ -216,6 +216,51 @@ export function createAdminProduct(
   );
 }
 
+export interface AdminProductEditorPayload {
+  product: AdminProductCreate | (AdminProductUpdate & { has_variants?: boolean });
+  new_variants: AdminVariantCreate[];
+  variant_updates: { id: number; changes: AdminVariantUpdate }[];
+  delete_variant_ids: number[];
+  image_updates: {
+    id: number;
+    display_order: number;
+    alt_text: string | null;
+  }[];
+  delete_image_ids: number[];
+  new_images: {
+    file_key: string;
+    display_order: number;
+    alt_text: string | null;
+  }[];
+  primary_image?: { media_id: number } | { file_key: string };
+}
+
+export function saveAdminProductEditor(
+  token: string,
+  productId: number | null,
+  payload: AdminProductEditorPayload,
+  files: ReadonlyMap<string, File>,
+) {
+  const endpoint =
+    productId === null
+      ? "/admin/product-editor"
+      : `/admin/product-editor/${productId}`;
+  const method = productId === null ? "POST" : "PATCH";
+
+  if (files.size === 0) {
+    return apiRequest<Product>(endpoint, { method, token, body: payload });
+  }
+
+  const body = new FormData();
+  body.append("payload", JSON.stringify(payload));
+
+  for (const [fileKey, file] of files) {
+    body.append(fileKey, file, file.name);
+  }
+
+  return apiRequest<Product>(endpoint, { method, token, body });
+}
+
 export function getAdminProductVariants(
   productId: number,
 ): Promise<AdminVariant[]> {

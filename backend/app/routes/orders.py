@@ -6,7 +6,8 @@ from fastapi import (
     Query,
     status,
 )
-from sqlalchemy.orm import Session, select
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user

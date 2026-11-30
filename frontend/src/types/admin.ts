@@ -54,18 +54,19 @@ export interface AdminVariant {
 
 export interface AdminVariantCreate {
   variant_code?: string;
-  color_theme?: string;
-  size?: string;
+  color_theme?: string | null;
+  size?: string | null;
+  additional_price?: number | null;
   stock_quantity: number;
   low_stock_threshold: number;
-  additional_price?: number;
 }
 export interface AdminVariantUpdate {
   variant_code?: string;
-  color_theme?: string;
-  size?: string;
+  color_theme?: string | null;
+  size?: string | null;
+  additional_price?: number | null;
   low_stock_threshold?: number;
-  additional_price?: number;
+  stock_quantity?: number;
 }
 export interface AdminProductMedia {
   id: number;
