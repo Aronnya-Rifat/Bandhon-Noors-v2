@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { apiRequest } from "@/lib/api";
 import {
   Category,
@@ -122,14 +123,7 @@ export function uploadCategoryImage(
 ) {
   const formData = new FormData();
 
-  formData.append(
-    "file",
-    {
-      uri: image.uri,
-      name: image.fileName,
-      type: image.mimeType,
-    } as unknown as Blob,
-  );
+    formData.append("file", new File(image.uri));
 
   return apiRequest<Category>(
     `/admin/categories/${categoryId}/image`,

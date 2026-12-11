@@ -176,6 +176,51 @@ def delete_homepage_content(
     return {
         "message": "Homepage content deleted"
     }
+@router.put(
+    "/admin/homepage/reorder",
+    response_model=list[HomepageContentResponse],
+)
+def reorder_homepage_content(
+    ids: list[int],
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    contents = (
+        db.query(HomepageContent)
+        .filter(
+            HomepageContent.id.in_(ids)
+        )
+        .all()
+    )
+
+    contents_by_id = {
+        content.id: content
+        for content in contents
+    }
+
+    for display_order, content_id in enumerate(
+        ids,
+        start=1,
+    ):
+        content = contents_by_id.get(
+            content_id
+        )
+
+        if content is not None:
+            content.display_order = (
+                display_order
+            )
+
+    db.commit()
+
+    return (
+        db.query(HomepageContent)
+        .order_by(
+            HomepageContent.display_order.asc(),
+            HomepageContent.id.asc(),
+        )
+        .all()
+    )
 
 @router.put(
     "/admin/homepage/{content_id}",
@@ -237,51 +282,4 @@ def update_homepage_content(
 
     db.refresh(content)
 
-
     return content
-
-@router.put(
-    "/admin/homepage/reorder",
-    response_model=list[HomepageContentResponse],
-)
-def reorder_homepage_content(
-    ids: list[int],
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
-):
-    contents = (
-        db.query(HomepageContent)
-        .filter(
-            HomepageContent.id.in_(ids)
-        )
-        .all()
-    )
-
-    contents_by_id = {
-        content.id: content
-        for content in contents
-    }
-
-    for display_order, content_id in enumerate(
-        ids,
-        start=1,
-    ):
-        content = contents_by_id.get(
-            content_id
-        )
-
-        if content is not None:
-            content.display_order = (
-                display_order
-            )
-
-    db.commit()
-
-    return (
-        db.query(HomepageContent)
-        .order_by(
-            HomepageContent.display_order.asc(),
-            HomepageContent.id.asc(),
-        )
-        .all()
-    )

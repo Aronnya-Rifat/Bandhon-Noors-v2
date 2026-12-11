@@ -1,15 +1,8 @@
-import {
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
-import {
-  useQuery,
-} from "@tanstack/react-query";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useQuery } from "@tanstack/react-query";
 import UnreadBadge from "@/components/UnreadBadge";
 import { getAdminChatConversations } from "@/services/chat-service";
-import {
-  router,
-  type Href,
-} from "expo-router";
+import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
 import {
   Alert,
@@ -20,26 +13,15 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  SafeAreaView as SafeAreaContainer,
-} from "react-native-safe-area-context";
+import { SafeAreaView as SafeAreaContainer } from "react-native-safe-area-context";
 
 import { colors } from "@/constants/theme";
-import {
-  resolveMediaUrl,
-} from "@/lib/api";
+import { resolveMediaUrl } from "@/lib/api";
 import { useAuth } from "@/providers/AuthProvider";
-import {
-  getAdminDashboard,
-} from "@/services/dashboard-service";
-import {
-  getAdminProducts,
-} from "@/services/product-service";
+import { getAdminDashboard } from "@/services/dashboard-service";
+import { getAdminProducts } from "@/services/product-service";
 
-type IconName =
-  React.ComponentProps<
-    typeof MaterialCommunityIcons
-  >["name"];
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 interface DashboardAction {
   title: string;
@@ -86,9 +68,7 @@ const actions: DashboardAction[] = [
 ];
 
 function formatMoney(value: number) {
-  return `BDT ${Number(
-    value,
-  ).toLocaleString(undefined, {
+  return `BDT ${Number(value).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -109,16 +89,12 @@ export default function HomeScreen() {
   );
   const dashboardQuery = useQuery({
     queryKey: ["admin-dashboard"],
-    queryFn: () =>
-      getAdminDashboard(token!),
+    queryFn: () => getAdminDashboard(token!),
     enabled: Boolean(token),
   });
 
   const productsQuery = useQuery({
-    queryKey: [
-      "admin-products",
-      "dashboard",
-    ],
+    queryKey: ["admin-products", "dashboard"],
     queryFn: () =>
       getAdminProducts({
         token: token!,
@@ -127,31 +103,21 @@ export default function HomeScreen() {
     enabled: Boolean(token),
   });
 
-  const dashboard =
-    dashboardQuery.data;
+  const dashboard = dashboardQuery.data;
 
-  const products =
-    productsQuery.data?.items.slice(
-      0,
-      10,
-    ) ?? [];
+  const products = productsQuery.data?.items.slice(0, 10) ?? [];
 
   const isRefreshing =
-    dashboardQuery.isRefetching ||
-    productsQuery.isRefetching;
+    dashboardQuery.isRefetching || productsQuery.isRefetching;
 
   function refreshDashboard() {
     void dashboardQuery.refetch();
     void productsQuery.refetch();
   }
 
-  function openAction(
-    action: DashboardAction,
-  ) {
+  function openAction(action: DashboardAction) {
     if (action.href) {
-      router.push(
-        action.href as Href,
-      );
+      router.push(action.href as Href);
       return;
     }
 
@@ -160,50 +126,45 @@ export default function HomeScreen() {
       `${action.title} will be connected in the next development stage.`,
     );
   }
+  const visibleActions = actions
+    .filter(
+      (action) =>
+        action.href !== "/administrators" || user?.role === "SUPER_ADMIN",
+    )
+    .sort((a, b) => {
+      const priority = (href: string | null) =>
+        href === "/messages" ? 0 : href === "/orders" ? 1 : 2;
 
+      return priority(a.href) - priority(b.href);
+    });
+
+  const actionRows = visibleActions.flatMap((action, index) =>
+    index % 2 === 0
+      ? [[action, ...visibleActions.slice(index + 1, index + 2)]]
+      : [],
+  );
   return (
-    <SafeAreaContainer
-      style={styles.safeArea}
-      edges={[
-        "top",
-        "left",
-        "right",
-      ]}
-    >
+    <SafeAreaContainer style={styles.safeArea} edges={["top", "left", "right"]}>
       <ScrollView
-        contentContainerStyle={
-          styles.content
-        }
+        contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
-            onRefresh={
-              refreshDashboard
-            }
+            onRefresh={refreshDashboard}
             colors={[colors.primary]}
           />
         }
       >
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text
-              style={styles.greeting}
-            >
-              Welcome,{" "}
-              {user?.name ?? "Admin"}
+            <Text style={styles.greeting}>
+              Welcome, {user?.name ?? "Admin"}
             </Text>
 
-            <Text
-              style={styles.subtitle}
-            >
-              Bandhon Noors
-              administration
-            </Text>
+            <Text style={styles.subtitle}>Bandhon Noors administration</Text>
           </View>
 
-          <View
-            style={styles.adminIcon}
-          >
+          <View style={styles.adminIcon}>
             <MaterialCommunityIcons
               name="shield-crown-outline"
               size={26}
@@ -213,375 +174,115 @@ export default function HomeScreen() {
         </View>
 
         {dashboardQuery.isError ? (
-          <View
-            style={styles.errorBox}
-          >
+          <View style={styles.errorBox}>
             <MaterialCommunityIcons
               name="alert-circle-outline"
               size={20}
               color={colors.danger}
             />
 
-            <Text
-              style={styles.errorText}
-            >
-              Dashboard statistics
-              could not be loaded.
+            <Text style={styles.errorText}>
+              Dashboard statistics could not be loaded.
             </Text>
 
-            <Pressable
-              onPress={() =>
-                void dashboardQuery.refetch()
-              }
-            >
-              <Text
-                style={
-                  styles.retryText
-                }
-              >
-                Retry
-              </Text>
+            <Pressable onPress={() => void dashboardQuery.refetch()}>
+              <Text style={styles.retryText}>Retry</Text>
             </Pressable>
           </View>
         ) : null}
 
-        <View style={styles.salesCard}>
-          <View>
-            <Text
-              style={styles.salesLabel}
-            >
-              TOTAL SALES
-            </Text>
-
-            <Text
-              style={styles.salesValue}
-            >
-              {dashboardQuery.isLoading
-                ? "Loading..."
-                : formatMoney(
-                    dashboard
-                      ?.total_sales ?? 0,
-                  )}
+        <View style={styles.dashboardRow}>
+          <View style={[styles.summaryTile, styles.salesTile]}>
+            <Text style={styles.salesLabel}>Total sales</Text>
+            <Text style={styles.salesValue}>
+              {dashboard ? formatMoney(dashboard.total_sales) : "—"}
             </Text>
           </View>
 
-          <View
-            style={styles.salesIcon}
-          >
-            <MaterialCommunityIcons
-              name="finance"
-              size={29}
-              color="#FFFFFF"
-            />
-          </View>
-        </View>
-
-        <View style={styles.statGrid}>
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIcon,
-                styles.orderIcon,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="receipt-text-outline"
-                size={22}
-                color={colors.primary}
-              />
-            </View>
-
-            <Text
-              style={styles.statValue}
-            >
-              {dashboardQuery.isLoading
-                ? "—"
-                : dashboard
-                    ?.total_orders ??
-                  0}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              Total orders
-            </Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIcon,
-                styles.pendingIcon,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="clock-alert-outline"
-                size={22}
-                color={colors.warning}
-              />
-            </View>
-
-            <Text
-              style={styles.statValue}
-            >
-              {dashboardQuery.isLoading
-                ? "—"
-                : dashboard
-                    ?.pending_orders ??
-                  0}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              Pending orders
-            </Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIcon,
-                styles.productIcon,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="shopping-outline"
-                size={22}
-                color={colors.success}
-              />
-            </View>
-
-            <Text
-              style={styles.statValue}
-            >
-              {dashboardQuery.isLoading
-                ? "—"
-                : dashboard
-                    ?.total_products ??
-                  0}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              Products
-            </Text>
-          </View>
-
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIcon,
-                styles.customerIcon,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="account-group-outline"
-                size={22}
-                color="#0369A1"
-              />
-            </View>
-
-            <Text
-              style={styles.statValue}
-            >
-              {dashboardQuery.isLoading
-                ? "—"
-                : dashboard
-                    ?.total_customers ??
-                  0}
-            </Text>
-
-            <Text
-              style={styles.statLabel}
-            >
-              Customers
+          <View style={styles.summaryTile}>
+            <Text style={styles.summaryLabel}>Total orders</Text>
+            <Text style={styles.summaryValue}>
+              {dashboard?.total_orders ?? "—"}
             </Text>
           </View>
         </View>
 
-        <Pressable
-          onPress={() =>
-            router.push(
-              "/(tabs)/stock" as Href,
-            )
-          }
-          style={styles.lowStockCard}
-        >
-          <View
-            style={styles.lowStockIcon}
-          >
-            <MaterialCommunityIcons
-              name="package-variant-closed"
-              size={23}
-              color={colors.danger}
-            />
-          </View>
+        <Text style={styles.sectionTitle}>Management</Text>
 
-          <View style={{ flex: 1 }}>
-            <Text
-              style={
-                styles.lowStockTitle
-              }
-            >
-              Low-stock variants
-            </Text>
-
-            <Text
-              style={
-                styles.lowStockSubtitle
-              }
-            >
-              Open Stock to review
-              warning levels
-            </Text>
-          </View>
-
-          <Text
-            style={
-              styles.lowStockCount
-            }
-          >
-            {dashboardQuery.isLoading
-              ? "—"
-              : dashboard
-                  ?.low_stock_count ??
-                0}
-          </Text>
-
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={colors.danger}
-          />
-        </Pressable>
-
-        <Text
-          style={styles.sectionTitle}
-        >
-          
-        Management
-        </Text>
-              
         <View style={styles.actionGrid}>
-          {actions
-            .filter(
-              (action) =>
-                action.href !== "/administrators" || user?.role === "SUPER_ADMIN",
-            )
-            .map((action) => (
-            <Pressable
-              key={action.title}
-              onPress={() =>
-                openAction(action)
-              }
-              style={({ pressed }) => [
-                styles.actionCard,
-                pressed &&
-                  styles.actionCardPressed,
-              ]}
-            >
-              <View
-                style={
-                  styles.actionIcon
-                }
-              >
-                <MaterialCommunityIcons
-                  name={action.icon}
-                  size={26}
-                  color={
-                    colors.primary
-                  }
-                />
-              </View>
-
-              <Text
-                style={
-                  styles.actionTitle
-                }
-              >
-                {action.title}
-              </Text>
-              {action.href === "/messages" ? (
-                <UnreadBadge count={unreadMessages} />
+          {actionRows.map((row) => (
+            <View key={row[0].title} style={styles.dashboardRow}>
+              {row.map((action) => (
+                <Pressable
+                  key={action.title}
+                  accessibilityRole="button"
+                  onPress={() => openAction(action)}
+                  style={({ pressed }) => [
+                    styles.actionCard,
+                    pressed && styles.actionCardPressed,
+                  ]}
+                >
+                  <View style={styles.actionIconRow}>
+                    <View style={styles.actionIcon}>
+                      <MaterialCommunityIcons
+                        name={action.icon}
+                        size={22}
+                        color={colors.primary}
+                      />
+                    </View>
+                    {action.href === "/messages" ? (
+                      <UnreadBadge count={unreadMessages} />
+                    ) : null}
+                  </View>
+                  <Text style={styles.actionTitle}>{action.title}</Text>
+                </Pressable>
+              ))}
+              {row.length === 1 ? (
+                <View style={styles.emptyActionSlot} />
               ) : null}
-
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={18}
-                color={
-                  colors.textMuted
-                }
-              />
-            </Pressable>
+            </View>
           ))}
         </View>
 
-        <View
-          style={styles.sectionHeader}
-        >
+        <View style={styles.secondaryStats}>
+          <Text style={styles.summaryLabel}>
+            Pending orders: {dashboard?.pending_orders ?? "—"}
+          </Text>
+          <Text style={styles.summaryLabel}>
+            Products: {dashboard?.total_products ?? "—"}
+          </Text>
+          <Text style={styles.summaryLabel}>
+            Customers: {dashboard?.total_customers ?? "—"}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/stock" as Href)}
+          >
+            <Text style={styles.lowStockLink}>
+              Low-stock variants: {dashboard?.low_stock_count ?? "—"}
+            </Text>
+          </Pressable>
+        </View>
+        <View style={styles.sectionHeader}>
           <View>
-            <Text
-              style={
-                styles.sectionTitleInline
-              }
-            >
-              Current Products
-            </Text>
+            <Text style={styles.sectionTitleInline}>Current Products</Text>
 
-            <Text
-              style={
-                styles.sectionSubtitle
-              }
-            >
-              Latest catalog entries
-            </Text>
+            <Text style={styles.sectionSubtitle}>Latest catalog entries</Text>
           </View>
 
-          <Pressable
-            onPress={() =>
-              router.push(
-                "/(tabs)/products" as Href,
-              )
-            }
-          >
-            <Text
-              style={styles.viewAll}
-            >
-              View all
-            </Text>
+          <Pressable onPress={() => router.push("/(tabs)/products" as Href)}>
+            <Text style={styles.viewAll}>View all</Text>
           </Pressable>
         </View>
 
         {productsQuery.isError ? (
-          <View
-            style={
-              styles.productError
-            }
-          >
-            <Text
-              style={
-                styles.productErrorText
-              }
-            >
-              Products could not be
-              loaded.
+          <View style={styles.productError}>
+            <Text style={styles.productErrorText}>
+              Products could not be loaded.
             </Text>
 
-            <Pressable
-              onPress={() =>
-                void productsQuery.refetch()
-              }
-            >
-              <Text
-                style={
-                  styles.viewAll
-                }
-              >
-                Retry
-              </Text>
+            <Pressable onPress={() => void productsQuery.refetch()}>
+              <Text style={styles.viewAll}>Retry</Text>
             </Pressable>
           </View>
         ) : products.length === 0 ? (
@@ -592,9 +293,7 @@ export default function HomeScreen() {
               color={colors.primary}
             />
 
-            <Text
-              style={styles.emptyText}
-            >
+            <Text style={styles.emptyText}>
               {productsQuery.isLoading
                 ? "Loading products..."
                 : "No products found."}
@@ -603,55 +302,31 @@ export default function HomeScreen() {
         ) : (
           <ScrollView
             horizontal
-            showsHorizontalScrollIndicator={
-              false
-            }
-            contentContainerStyle={
-              styles.productRow
-            }
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.productRow}
           >
             {products.map((product) => {
-              const imageUrl =
-                resolveMediaUrl(
-                  product.thumbnail_url,
-                );
+              const imageUrl = resolveMediaUrl(product.thumbnail_url);
 
               return (
-                <View
-                  key={product.id}
-                  style={
-                    styles.productCard
-                  }
-                >
-                  <View
-                    style={
-                      styles.productImageBox
-                    }
-                  >
+                <View key={product.id} style={styles.productCard}>
+                  <View style={styles.productImageBox}>
                     {imageUrl ? (
                       <Image
                         source={imageUrl}
-                        style={
-                          styles.productImage
-                        }
+                        style={styles.productImage}
                         contentFit="cover"
                       />
                     ) : (
                       <MaterialCommunityIcons
                         name="image-off-outline"
                         size={28}
-                        color={
-                          colors.textMuted
-                        }
+                        color={colors.textMuted}
                       />
                     )}
 
                     {product.is_featured ? (
-                      <View
-                        style={
-                          styles.featuredBadge
-                        }
-                      >
+                      <View style={styles.featuredBadge}>
                         <MaterialCommunityIcons
                           name="star"
                           size={11}
@@ -661,44 +336,20 @@ export default function HomeScreen() {
                     ) : null}
                   </View>
 
-                  <Text
-                    style={
-                      styles.productName
-                    }
-                    numberOfLines={2}
-                  >
+                  <Text style={styles.productName} numberOfLines={2}>
                     {product.name}
                   </Text>
 
-                  <Text
-                    style={
-                      styles.productCode
-                    }
-                    numberOfLines={1}
-                  >
-                    {
-                      product.product_code
-                    }
+                  <Text style={styles.productCode} numberOfLines={1}>
+                    {product.product_code}
                   </Text>
 
-                  <Text
-                    style={
-                      styles.categoryName
-                    }
-                    numberOfLines={1}
-                  >
-                    {product.category_name ??
-                      "Uncategorized"}
+                  <Text style={styles.categoryName} numberOfLines={1}>
+                    {product.category_name ?? "Uncategorized"}
                   </Text>
 
-                  <Text
-                    style={
-                      styles.productPrice
-                    }
-                  >
-                    {formatMoney(
-                      product.price,
-                    )}
+                  <Text style={styles.productPrice}>
+                    {formatMoney(product.price)}
                   </Text>
                 </View>
               );
@@ -763,156 +414,106 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
   },
-  salesCard: {
-    minHeight: 105,
+    dashboardRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 19,
-    borderRadius: 19,
+    alignItems: "stretch",
+    gap: 8,
+  },
+  summaryTile: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  salesTile: {
+    borderColor: colors.primary,
     backgroundColor: colors.primary,
+  },
+  summaryLabel: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  summaryValue: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: "800",
+    marginTop: 2,
   },
   salesLabel: {
     color: colors.onPrimaryMuted,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: "600",
   },
   salesValue: {
     color: "#FFFFFF",
-    fontSize: 25,
+    fontSize: 17,
     fontWeight: "800",
-    marginTop: 6,
-  },
-  salesIcon: {
-    width: 54,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 17,
-    backgroundColor:
-      "rgba(255,255,255,0.16)",
-  },
-  statGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginTop: 11,
-  },
-  statCard: {
-    width: "48.5%",
-    minHeight: 119,
-    padding: 13,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-  },
-  statIcon: {
-    width: 39,
-    height: 39,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 12,
-  },
-  orderIcon: {
-    backgroundColor: colors.primarySoft,
-  },
-  pendingIcon: {
-    backgroundColor: "#FEF3C7",
-  },
-  productIcon: {
-    backgroundColor: "#DCFCE7",
-  },
-  customerIcon: {
-    backgroundColor: "#E0F2FE",
-  },
-  statValue: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: "800",
-    marginTop: 9,
-  },
-  statLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
     marginTop: 2,
-  },
-  lowStockCard: {
-    minHeight: 70,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 12,
-    marginTop: 11,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    borderRadius: 16,
-    backgroundColor: "#FFF1F2",
-  },
-  lowStockIcon: {
-    width: 43,
-    height: 43,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 13,
-    backgroundColor: "#FEE2E2",
-  },
-  lowStockTitle: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  lowStockSubtitle: {
-    color: "#9F1239",
-    fontSize: 9,
-    marginTop: 2,
-  },
-  lowStockCount: {
-    color: colors.danger,
-    fontSize: 21,
-    fontWeight: "800",
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "800",
-    marginTop: 25,
-    marginBottom: 12,
+    marginTop: 14,
+    marginBottom: 8,
   },
   actionGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
+    gap: 8,
   },
   actionCard: {
-    width: "48.5%",
-    minHeight: 75,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    padding: 12,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 64,
+    justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 15,
+    borderRadius: 12,
     backgroundColor: colors.surface,
+  },
+  emptyActionSlot: {
+    flex: 1,
+    minWidth: 0,
   },
   actionCardPressed: {
     backgroundColor: colors.primarySoft,
   },
+  actionIconRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   actionIcon: {
-    width: 41,
-    height: 41,
+    width: 30,
+    height: 30,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: colors.primarySoft,
   },
   actionTitle: {
-    flex: 1,
     color: colors.text,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "800",
+  },
+  secondaryStats: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 14,
+  },
+  lowStockLink: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: "700",
   },
   sectionHeader: {
     flexDirection: "row",

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     resend_api_key: str | None = None
     resend_from_email: str | None = None
     resend_reply_to_email: str | None = None
+    resend_order_confirmation_template_id: str | None = None
+    resend_staff_new_order_template_id: str | None = None
+    resend_order_status_template_id: str | None = None
     smtp_host: str | None = None    
     smtp_port: int = 587
     smtp_username: str | None = None

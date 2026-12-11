@@ -13,6 +13,9 @@ logger = logging.getLogger(
 
 def _send_message(
     message: EmailMessage,
+    *,
+    template_id: str | None = None,
+    variables: dict[str, str] | None = None,
 ) -> None:
     """
     Send transactional email through Resend's HTTPS API.
@@ -32,9 +35,16 @@ def _send_message(
         payload: dict[str, object] = {
             "from": settings.resend_from_email,
             "to": [str(message["To"])],
-            "subject": str(message["Subject"]),
-            "text": message.get_content(),
         }
+
+        if template_id:
+            payload["template"] = {
+                "id": template_id,
+                "variables": variables or {},
+            }
+        else:
+            payload["subject"] = str(message["Subject"])
+            payload["text"] = message.get_content()
 
         if settings.resend_reply_to_email:
             payload["reply_to"] = (
@@ -182,7 +192,16 @@ def send_order_confirmation_email(
         )
     )
 
-    _send_message(message)
+    _send_message(
+        message,
+        template_id=settings.resend_order_confirmation_template_id,
+        variables={
+            "CUSTOMER_NAME": customer_name,
+            "ORDER_NUMBER": str(order_id),
+            "ITEM_SUMMARY": item_summary,
+            "TOTAL_AMOUNT": f"{total_amount:,.2f}",
+        },
+    )
 
 
 def send_new_order_notification_email(
@@ -216,7 +235,17 @@ def send_new_order_notification_email(
             f"{item_summary}\n\n"
             f"Total: BDT {total_amount:,.2f}"
         )
-        _send_message(message)
+        _send_message(
+            message,
+            template_id=settings.resend_staff_new_order_template_id,
+            variables={
+                "ORDER_NUMBER": str(order_id),
+                "CUSTOMER_NAME": customer_name,
+                "CUSTOMER_EMAIL": customer_email,
+                "ITEM_SUMMARY": item_summary,
+                "TOTAL_AMOUNT": f"{total_amount:,.2f}",
+            },
+        )
 
 
 def send_order_status_email(
@@ -263,4 +292,16 @@ def send_order_status_email(
         )
     )
 
-    _send_message(message)
+    _send_message(
+        message,
+        template_id=settings.resend_order_status_template_id,
+        variables={
+            "CUSTOMER_NAME": customer_name,
+            "ORDER_NUMBER": str(order_id),
+            "ORDER_STATUS": readable_status,
+            "TRACKING_DETAILS": (
+                shipment_details.strip()
+                or "Tracking details are not available yet."
+            ),
+        },
+    )
