@@ -30,18 +30,40 @@ export default function HeroSlider({ images }: HeroSliderProps) {
     };
   }, [images.length]);
 
+  const hasPreview = images.length > 1;
+  const nextImage = hasPreview ? images[(active + 1) % images.length] : null;
+
   return (
-  <div className="absolute inset-0">
-    {images.map((image, index) => (
-      <img
-        key={image}
-        src={image}
-        alt=""
-        className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 motion-reduce:transition-none ${
-          index === active ? "opacity-100" : "opacity-0"
+    <div
+      aria-hidden="true"
+      className="pointer-events-none relative isolate aspect-square w-full sm:aspect-[4/3] lg:aspect-[8/5]"
+    >
+      {nextImage && (
+        <div className="absolute inset-y-[4%] left-[5%] right-0 overflow-hidden rounded-xl bg-rose-100 sm:rounded-2xl">
+          <img
+            src={nextImage}
+            alt=""
+            className="h-full w-full scale-105 object-cover blur-[5px]"
+          />
+        </div>
+      )}
+
+      <div
+        className={`absolute inset-y-0 left-0 z-10 overflow-hidden rounded-xl bg-rose-50 sm:rounded-2xl ${
+          hasPreview ? "right-[5%]" : "right-0"
         }`}
-      />
-    ))}
-  </div>
-);
+      >
+        {images.map((image, index) => (
+          <img
+            key={image}
+            src={image}
+            alt=""
+            className={`absolute inset-0 h-full w-full object-contain object-center transition-opacity duration-1000 motion-reduce:transition-none md:object-cover ${
+              index === active ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
