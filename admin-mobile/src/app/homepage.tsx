@@ -452,7 +452,7 @@ export default function HomepageScreen() {
             <Text
               style={styles.cardSubtitle}
             >
-              1600 × 1000 output
+              2560 × 1600 output
             </Text>
           </View>
 

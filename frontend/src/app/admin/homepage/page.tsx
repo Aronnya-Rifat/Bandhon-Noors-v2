@@ -376,7 +376,7 @@ export default function AdminHomepagePage() {
 
           <p className="mt-1 text-sm text-gray-500">
             Images are saved at
-            1600 × 1000 pixels.
+            2560 × 1600 pixels.
           </p>
         </div>
 

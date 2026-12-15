@@ -185,8 +185,8 @@ def create_homepage_image(
     image = ImageOps.fit(
         image,
         (
+            2560,
             1600,
-            1000,
         ),
         method=Image.Resampling.LANCZOS,
         centering=(0.5, 0.5),
@@ -208,7 +208,7 @@ def create_homepage_image(
     image.save(
         output_path,
         "WEBP",
-        quality=85,
+        quality=90,
     )
 
 
