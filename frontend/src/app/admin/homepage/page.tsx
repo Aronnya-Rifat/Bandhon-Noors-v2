@@ -349,7 +349,7 @@ export default function AdminHomepagePage() {
 
         <p className="mt-1 text-sm text-gray-500">
           Manage the homepage hero slider.
-          A maximum of five images is kept.
+          Up to 10 images are kept. A new upload replaces the oldest when the slider is full
         </p>
       </div>
 
@@ -444,7 +444,7 @@ export default function AdminHomepagePage() {
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              {heroItems.length} of 5 images
+              {heroItems.length} of 10 images
             </p>
           </div>
         </div>

@@ -84,7 +84,7 @@ async def create_homepage_content(
     )
 
 
-    if len(hero_images) >= 5:
+    if len(hero_images) >= 10:
 
         oldest = hero_images[0]
 

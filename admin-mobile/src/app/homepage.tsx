@@ -93,9 +93,9 @@ export default function HomepageScreen() {
   );
 
   async function chooseImage() {
-    if (heroItems.length >= 5) {
+    if (heroItems.length >= 10) {
       Alert.alert(
-        "Five images already added",
+        "Ten images already added",
         "Delete an existing hero image before uploading another one.",
       );
       return;
@@ -592,7 +592,7 @@ export default function HomepageScreen() {
           <Text
             style={styles.countValue}
           >
-            {heroItems.length}/5
+            {heroItems.length}/10
           </Text>
 
           <Text
@@ -825,7 +825,7 @@ export default function HomepageScreen() {
               ) : (
                 <Pressable
                   disabled={
-                    heroItems.length >= 5
+                    heroItems.length >= 10
                   }
                   onPress={() =>
                     void chooseImage()
@@ -833,7 +833,7 @@ export default function HomepageScreen() {
                   style={[
                     styles.chooseButton,
                     heroItems.length >=
-                      5 &&
+                      10 &&
                       styles.disabledButton,
                   ]}
                 >
@@ -848,7 +848,7 @@ export default function HomepageScreen() {
                       styles.chooseText
                     }
                   >
-                    {heroItems.length >= 5
+                    {heroItems.length >= 10
                       ? "Delete an image first"
                       : "Choose Image"}
                   </Text>
