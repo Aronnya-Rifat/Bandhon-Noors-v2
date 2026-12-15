@@ -31,65 +31,17 @@ export default function HeroSlider({ images }: HeroSliderProps) {
   }, [images.length]);
 
   return (
-    <div
-      className="
-        relative
-        w-full
-        h-[500px]
-      "
-    >
-      {images.map((image, index) => {
-        const position = (index - active + images.length) % images.length;
-
-        let imageClass = "";
-
-        if (position === 0) {
-          imageClass = `
-              translate-x-0
-              scale-100
-              opacity-100
-              z-30
-              `;
-        } else if (position === 1) {
-          imageClass = `
-              translate-x-10
-              scale-95
-              opacity-80
-              blur-[1px]
-              z-20
-              `;
-        } else {
-          imageClass = `
-              translate-x-20
-              scale-90
-              opacity-40
-              blur-sm
-              z-10
-              `;
-        }
-
-        return (
-          <img
-            key={image}
-            src={image}
-            alt="Bandhon Noors collection"
-            className={`
-                absolute
-                top-0
-                left-0
-                w-[85%]
-                h-full
-                object-cover
-                rounded-3xl
-                shadow-lg
-                transition-all
-                duration-1500
-                ease-[cubic-bezier(0.22,1,0.36,1)]
-                ${imageClass}
-              `}
-          />
-        );
-      })}
-    </div>
-  );
+  <div className="absolute inset-0">
+    {images.map((image, index) => (
+      <img
+        key={image}
+        src={image}
+        alt=""
+        className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 motion-reduce:transition-none ${
+          index === active ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    ))}
+  </div>
+);
 }
